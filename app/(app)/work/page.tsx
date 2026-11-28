@@ -36,6 +36,7 @@ function WorkSkeleton() {
           </div>
         ))}
       </div>
+      <Skeleton className="h-12 rounded-xl" />
       <div className="grid grid-cols-2 gap-3">
         <Skeleton className="h-11 rounded-xl" />
         <Skeleton className="h-11 rounded-xl" />

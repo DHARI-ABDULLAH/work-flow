@@ -26,6 +26,7 @@ export type WorkItem = Pick<
   RequestRow,
   | "request_no"
   | "work_description"
+  | "equipment"
   | "unit"
   | "tag_no"
   | "status"

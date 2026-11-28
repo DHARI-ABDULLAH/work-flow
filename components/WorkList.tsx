@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { PriorityChip, StatusChip } from "@/components/Chips";
 import { sentenceCase } from "@/lib/format";
 import { useLive } from "@/lib/live";
 import { listRequests } from "@/lib/requests";
 import type { RoleId } from "@/lib/roles";
+import { buildSearchIndex, isExactRequestNumber, matchesSearch, searchTerms } from "@/lib/search";
+import { useStoredText } from "@/lib/stored-text";
 import {
   PRIORITIES,
   PRIORITY_LABEL,
@@ -32,10 +34,18 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
   });
 
   const [tileId, setTileId] = useState<string | null>(null);
-  const [status, setStatus] = useState<StatusFilter>("open");
+  // null = not chosen: Open, or All while searching so a closed request can be found.
+  const [chosenStatus, setChosenStatus] = useState<StatusFilter | null>(null);
   const [priority, setPriority] = useState<PriorityFilter>("all");
+  // Kept when a request is opened and the person comes back.
+  const [query, setQuery] = useStoredText(`wf-work-search-${roleId}`);
+
+  const terms = useMemo(() => searchTerms(query), [query]);
+  const searching = terms.length > 0;
+  const status: StatusFilter = chosenStatus ?? (searching ? "all" : "open");
 
   const sorted = useMemo(() => sortForWork(requests), [requests]);
+  const searchIndex = useMemo(() => buildSearchIndex(sorted), [sorted]);
   const counts = useMemo(
     () =>
       tiles.map((tile) => {
@@ -46,12 +56,23 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
   );
 
   const activeTile = tiles.find((tile) => tile.id === tileId) ?? null;
-  const visible = sorted.filter(
-    (request) =>
-      (!activeTile || activeTile.match(request)) &&
-      matchesStatus(request, status) &&
-      (priority === "all" || request.priority === priority),
-  );
+  const visible = useMemo(() => {
+    const found = searchIndex
+      .filter(
+        (entry) =>
+          (!searching || matchesSearch(entry, terms)) &&
+          (!activeTile || activeTile.match(entry.item)) &&
+          matchesStatus(entry.item, status) &&
+          (priority === "all" || entry.item.priority === priority),
+      )
+      .map((entry) => entry.item);
+    // Someone who types a request number wants that request first.
+    return searching
+      ? [...found].sort(
+          (a, b) => Number(isExactRequestNumber(b, terms)) - Number(isExactRequestNumber(a, terms)),
+        )
+      : found;
+  }, [searchIndex, searching, terms, activeTile, status, priority]);
 
   function chooseTile(id: string) {
     if (tileId === id) {
@@ -60,12 +81,12 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
     }
     // A tile is a fresh view of open work: start from the default filters.
     setTileId(id);
-    setStatus("open");
+    setChosenStatus(null);
     setPriority("all");
   }
 
   function chooseStatus(next: StatusFilter) {
-    setStatus(next);
+    setChosenStatus(next);
     // Tiles only count open work, so a closed status cannot be combined with one.
     if (next === "Done" || next === "Cancelled") setTileId(null);
   }
@@ -94,6 +115,8 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
         })}
       </div>
 
+      <SearchBox value={query} onChange={setQuery} />
+
       <div className="grid grid-cols-2 gap-3">
         <Select
           label="Status"
@@ -118,12 +141,15 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
 
       <p aria-live="polite" className="text-sm text-muted">
         {visible.length} {visible.length === 1 ? "request" : "requests"}
+        {searching ? ` for “${query.trim()}”` : ""}
         {activeTile ? ` · ${activeTile.label}` : ""}
       </p>
 
       {visible.length === 0 ? (
         <p className="rounded-2xl border border-line bg-card p-4 text-base text-muted">
-          No requests match these filters.
+          {searching
+            ? "Nothing found. Try a request number, a tag, or part of the description."
+            : "No requests match these filters."}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -135,6 +161,78 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
         </ul>
       )}
     </>
+  );
+}
+
+function SearchBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function clear() {
+    onChange("");
+    inputRef.current?.focus();
+  }
+
+  return (
+    <form
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        inputRef.current?.blur(); // closes the phone keyboard
+      }}
+      className="relative"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 20 20"
+        className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle cx="9" cy="9" r="5.5" />
+        <path d="m13.2 13.2 3.3 3.3" />
+      </svg>
+      <input
+        ref={inputRef}
+        type="text"
+        role="searchbox"
+        aria-label="Search request, tag or description"
+        placeholder="Search request, tag or description"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onChange("");
+        }}
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        className="min-h-12 w-full rounded-xl border border-line bg-card py-2 pr-12 pl-11 text-base text-ink transition-colors placeholder:text-muted/70 focus:border-navy focus:outline-none"
+      />
+      {value ? (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={clear}
+          className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 items-center justify-center text-muted transition-colors active:text-navy"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          >
+            <path d="m5 5 10 10M15 5 5 15" />
+          </svg>
+        </button>
+      ) : null}
+    </form>
   );
 }
 

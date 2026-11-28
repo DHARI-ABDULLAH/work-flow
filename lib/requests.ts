@@ -5,7 +5,7 @@ import type { EquipmentRow, EventRow, PartRow, RequestRow, Result } from "./type
 import type { WorkItem } from "./work";
 
 const WORK_COLUMNS =
-  "request_no, work_description, unit, tag_no, status, action_by, equipment_stopped, spare_part, part_status, remarks, priority, step, last_update, done_date";
+  "request_no, work_description, equipment, unit, tag_no, status, action_by, equipment_stopped, spare_part, part_status, remarks, priority, step, last_update, done_date";
 
 /** Runs a read and turns any failure into a message. Never throws. */
 async function read<T>(

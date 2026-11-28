@@ -22,8 +22,8 @@ Problems it solves:
 
 ## 2. Hard rules
 
-1. Exactly FOUR features (section 4). Never present a fifth. Filters, colours, role
-   pages, sign-in and the reset button are NOT features and are never called features.
+1. Exactly FOUR features (section 4). Never present a fifth. Filters, search, colours,
+   role pages, sign-in and the reset button are NOT features and are never called features.
 2. English only: every label, button, message and all AI output. Left-to-right.
    Use field terms: work order, standby, change over, spare part, tag number.
 3. Mobile first. Design for a phone: cards instead of wide tables, large tap targets,
@@ -155,7 +155,7 @@ Action By STORE, priority HIGH.
 | Page          | Content                                                              | Operator | Engineer | Store Keeper |
 |---------------|----------------------------------------------------------------------|----------|----------|---------|
 | Sign in       | Three role buttons                                                   | yes      | yes      | yes     |
-| My work       | Count tiles (tap to filter), request cards, filter by status and priority | yes | yes      | yes     |
+| My work       | Count tiles (tap to filter), search box, request cards, filter by status and priority | yes | yes | yes |
 | New request   | Tag, what was seen, work type, equipment stopped                     | yes      | no       | no      |
 | Request page  | Status, priority, next step, part status, history, one action button | yes      | yes      | with part only |
 | Equipment     | Units with running status, tag history, repeat faults                | yes      | yes      | no      |
