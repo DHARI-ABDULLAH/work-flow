@@ -1,0 +1,137 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Card } from "@/components/Card";
+import { BelowMinimumChip, PriorityChip } from "@/components/Chips";
+import { Figure } from "@/components/StockList";
+import { formatDate, sentenceCase } from "@/lib/format";
+import { useLive } from "@/lib/live";
+import { getPart, listPartRequests } from "@/lib/requests";
+import { WAITING_LABEL, isBelowMinimum, requestsForPart, usedOn, type PartRequest } from "@/lib/stock";
+import type { PartRow } from "@/lib/types";
+import { sortForWork } from "@/lib/work";
+
+type Data = { part: PartRow; requests: PartRequest[] };
+
+const LIVE_TABLES = ["spare_parts", "requests"] as const;
+
+/** One spare part: its stock, the requests it is reserved against, and the requests waiting for it. */
+export function PartView({ initial }: { initial: Data }) {
+  // Starts with what the server loaded, then follows changes made on other phones.
+  const [data, setData] = useState(initial);
+  const partNo = initial.part.part_no;
+
+  useLive(`part-${partNo}`, LIVE_TABLES, async () => {
+    const [part, requests] = await Promise.all([getPart(partNo), listPartRequests()]);
+    setData((current) => ({
+      part: part.ok && part.data ? part.data : current.part,
+      requests: requests.ok ? requests.data : current.requests,
+    }));
+  });
+
+  const { part } = data;
+  const { reserved, waiting } = useMemo(() => {
+    const found = requestsForPart(partNo, data.requests);
+    return { reserved: sortForWork(found.reserved), waiting: sortForWork(found.waiting) };
+  }, [partNo, data.requests]);
+  const below = isBelowMinimum(part);
+
+  return (
+    <>
+      <Card>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-xl leading-snug font-medium text-navy">{sentenceCase(part.part_name)}</h1>
+            <p className="mt-1 text-base text-muted">{part.part_no}</p>
+          </div>
+          {below ? <BelowMinimumChip /> : null}
+        </div>
+
+        <dl className="mt-5 grid grid-cols-3 gap-x-2 gap-y-4">
+          <Figure label="In store" value={part.in_store} />
+          <Figure label="Reserved" value={part.reserved} />
+          <Figure label="Available" value={part.available} strong />
+          <Figure label="On order" value={part.on_order} />
+          <Figure label="Minimum" value={part.minimum_stock} />
+        </dl>
+
+        <p className="mt-5 text-sm text-muted">
+          {below
+            ? `Below minimum: ${part.in_store} in store, minimum ${part.minimum_stock}.`
+            : "At or above the minimum stock."}
+          {part.used_on ? ` Used on ${usedOn(part.used_on).toLowerCase()}.` : ""}
+        </p>
+      </Card>
+
+      <RequestGroup
+        label="Reserved against"
+        count={reserved.length}
+        hint="Stock is held for these requests until the Store Keeper sends it."
+        empty="No request holds this part."
+        requests={reserved}
+        detail={() => "Ready to send"}
+      />
+
+      <RequestGroup
+        label="Waiting for this part"
+        count={waiting.length}
+        hint="The Store has not got the part for these requests yet."
+        empty="No request is waiting for this part."
+        requests={waiting}
+        detail={(request) =>
+          `${request.part_status ? (WAITING_LABEL[request.part_status] ?? "") : ""}${
+            request.expected_date ? ` · expected ${formatDate(request.expected_date)}` : ""
+          }`
+        }
+      />
+    </>
+  );
+}
+
+function RequestGroup({
+  label,
+  count,
+  hint,
+  empty,
+  requests,
+  detail,
+}: {
+  label: string;
+  count: number;
+  hint: string;
+  empty: string;
+  requests: PartRequest[];
+  detail: (request: PartRequest) => string;
+}) {
+  return (
+    <Card label={`${label} (${count})`}>
+      {requests.length === 0 ? (
+        <p className="mt-1 text-base text-muted">{empty}</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-muted">{hint}</p>
+          <ul className="mt-2 divide-y divide-line">
+            {requests.map((request) => (
+              <li key={request.request_no}>
+                <Link
+                  href={`/requests/${request.request_no}`}
+                  className="flex min-h-14 flex-col justify-center gap-1 py-3 transition-colors active:bg-page"
+                >
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="text-base font-medium text-navy">{request.request_no}</span>
+                    <PriorityChip priority={request.priority} />
+                  </span>
+                  <span className="text-base text-ink">{sentenceCase(request.work_description)}</span>
+                  <span className="text-sm text-muted">
+                    {request.tag_no} · {detail(request)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
+  );
+}

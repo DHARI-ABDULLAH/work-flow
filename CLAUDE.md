@@ -143,7 +143,8 @@ Source file: `data/Work_Flow_Requests.xlsx` (the owner adds it to the repo).
   every action. Seed one "raised" event per existing request.
 - Dates are shown as dd-Mon-yyyy (26-Nov-2026). All dates and times are Kuwait time
   (Asia/Kuwait), not UTC.
-- Provide a seed script and a "Reset demo" control that restores the seed data.
+- Provide a seed script and a "Reset demo" control that restores the seed data. The
+  control is on the sign-in screen, asks for a confirmation, and calls `reset_demo()`.
 
 Demo story that must stay true: Export Crude Pump P-204 has four
 "PUMP MECHANICAL SEAL LEAK" requests in 12 months (R-101, R-138, R-209, R-042), service
@@ -159,7 +160,7 @@ Action By STORE, priority HIGH.
 | New request   | Tag, what was seen, work type, equipment stopped                     | yes      | no       | no      |
 | Request page  | Status, priority, next step, part status, history, one action button | yes      | yes      | with part only |
 | Equipment     | Units with running status, tag history, repeat faults                | yes      | yes      | no      |
-| Stock         | In store, reserved, available, on order, minimum                     | no       | no       | yes     |
+| Stock         | In store, reserved, available, on order, minimum; open a part to see the requests holding it and waiting for it | no | view only | yes |
 | AI advisor    | Recommendations for this role                                        | yes      | yes      | yes     |
 
 Count tiles on My work:

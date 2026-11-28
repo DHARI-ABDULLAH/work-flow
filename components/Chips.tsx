@@ -22,6 +22,11 @@ export function StatusChip({ status }: { status: Status }) {
   return <span className={`${CHIP} ${STATUS_STYLE[status] ?? "bg-page text-muted"}`}>{status}</span>;
 }
 
+/** Marks a spare part with fewer in store than the minimum stock. */
+export function BelowMinimumChip() {
+  return <span className={`${CHIP} bg-high-bg text-high-fg`}>Below minimum</span>;
+}
+
 export function PriorityChip({ priority }: { priority: Priority }) {
   return (
     <span className={`${CHIP} ${PRIORITY_STYLE[priority] ?? "bg-page text-muted"}`}>

@@ -110,8 +110,8 @@ export function matchesStatus(request: WorkItem, filter: StatusFilter): boolean 
 }
 
 /** Open work first, most urgent first, then the most recently updated. */
-export function sortForWork(requests: WorkItem[]): WorkItem[] {
-  const rank = (r: WorkItem) => (isOpen(r) ? PRIORITIES.indexOf(r.priority) : PRIORITIES.length);
+export function sortForWork<T extends WorkItem>(requests: T[]): T[] {
+  const rank = (r: T) => (isOpen(r) ? PRIORITIES.indexOf(r.priority) : PRIORITIES.length);
   return [...requests].sort(
     (a, b) =>
       rank(a) - rank(b) ||

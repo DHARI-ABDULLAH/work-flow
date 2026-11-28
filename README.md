@@ -21,7 +21,10 @@ Built with [Claude Code](https://claude.com/claude-code) and the Claude API.
    2. `supabase/seed.sql` (demo data)
 
    Run both again whenever `supabase/schema.sql` changes. This also puts the demo
-   data back to its starting state.
+   data back to its starting state. If only `supabase/seed.sql` changed, run just that.
+
+   The **Reset demo data** link on the sign-in screen does the same reset from the app
+   (after a confirmation). It needs `supabase/seed.sql` to have been run once.
 2. **Environment variables.** Set these in Vercel (Project > Settings > Environment
    Variables) and, for local work, in `.env.local` (copy `.env.example`):
 

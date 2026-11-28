@@ -196,7 +196,8 @@ async function main() {
 --
 -- How to run: run supabase/schema.sql first, then paste this whole file into
 -- the Supabase SQL Editor and press Run. It creates the function
--- public.reset_demo(), which restores the seed data, and calls it once.
+-- public.reset_demo(), which restores the seed data, lets the app call it
+-- (the "Reset demo" button), and calls it once.
 --
 -- ${requests.length} requests, ${equipment.length} equipment tags, ${parts.length} spare parts.
 
@@ -239,8 +240,10 @@ ${insert(
 end
 $seed$;
 
--- Not callable from the browser yet. The "Reset demo" control (Phase 5) opens it.
-revoke all on function public.reset_demo() from public, anon, authenticated;
+-- The "Reset demo" button on the sign-in screen calls this function. It is
+-- demo data only, so the app (the anon role) is allowed to run it.
+revoke all on function public.reset_demo() from public;
+grant execute on function public.reset_demo() to anon, authenticated;
 
 select public.reset_demo();
 `;

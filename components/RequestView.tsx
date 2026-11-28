@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { performAction } from "@/app/(app)/requests/actions";
 import { Card, Notice } from "@/components/Card";
@@ -79,7 +80,13 @@ export function RequestView({
           onDone={refresh}
         />
       </NextStep>
-      {r.spare_part ? <SparePart request={r} stock={roleId === "store_keeper" ? part : null} /> : null}
+      {r.spare_part ? (
+        <SparePart
+          request={r}
+          stock={roleId === "store_keeper" ? part : null}
+          stockHref={roleId !== "operator" && partNo ? `/stock/${partNo}` : undefined}
+        />
+      ) : null}
       <Details request={r} />
       <History events={data.events} />
     </>
@@ -281,7 +288,16 @@ function partStage(status: PartStatus | null): number {
 }
 
 /** The spare part and where it is: store, on the way, at site. */
-function SparePart({ request: r, stock }: { request: RequestRow; stock: PartRow | null }) {
+function SparePart({
+  request: r,
+  stock,
+  stockHref,
+}: {
+  request: RequestRow;
+  stock: PartRow | null;
+  /** The Stock page of this part, for the roles that can open it. */
+  stockHref?: string;
+}) {
   const part = splitPart(r.spare_part);
   const stage = partStage(r.part_status);
   return (
@@ -319,6 +335,14 @@ function SparePart({ request: r, stock }: { request: RequestRow; stock: PartRow 
           In store {stock.in_store} · reserved {stock.reserved} · available {stock.available}
           {stock.on_order ? ` · on order ${stock.on_order}` : ""}
         </p>
+      ) : null}
+      {stockHref ? (
+        <Link
+          href={stockHref}
+          className="mt-2 -mb-2 flex min-h-11 items-center text-sm text-muted underline underline-offset-4 transition-colors active:text-navy"
+        >
+          View stock for {part?.partNo}
+        </Link>
       ) : null}
     </Card>
   );

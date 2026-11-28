@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleId } from "./roles";
 import { errorDetail, explainQueryError, getSupabase } from "./supabase";
+import type { PartRequest } from "./stock";
 import type { EquipmentRow, EventRow, PartRow, RequestRow, Result } from "./types";
 import type { WorkItem } from "./work";
 
@@ -58,13 +59,30 @@ export function listEvents(requestNo: string): Promise<Result<EventRow[]>> {
   );
 }
 
+const PART_COLUMNS = "part_no, part_name, used_on, in_store, reserved, available, on_order, minimum_stock";
+const PART_REQUEST_COLUMNS = `${WORK_COLUMNS}, expected_date`;
+
 /** The stock list: in store, reserved, available, on order, minimum. */
 export function listParts(): Promise<Result<PartRow[]>> {
   return read<PartRow[]>("spare parts", (client) =>
-    client
-      .from("spare_parts")
-      .select("part_no, part_name, used_on, in_store, reserved, available, on_order, minimum_stock")
-      .order("part_no", { ascending: true }),
+    client.from("spare_parts").select(PART_COLUMNS).order("part_no", { ascending: true }),
+  );
+}
+
+/** One spare part, or null when the number does not exist. */
+export function getPart(partNo: string): Promise<Result<PartRow | null>> {
+  return read<PartRow | null>(`spare part ${partNo}`, (client) =>
+    client.from("spare_parts").select(PART_COLUMNS).eq("part_no", partNo).maybeSingle(),
+  );
+}
+
+/**
+ * Every request that has a spare part. The part page picks out the ones that
+ * hold, or wait for, one part.
+ */
+export function listPartRequests(): Promise<Result<PartRequest[]>> {
+  return read<PartRequest[]>("requests with a spare part", (client) =>
+    client.from("requests_with_priority").select(PART_REQUEST_COLUMNS).not("spare_part", "is", null),
   );
 }
 

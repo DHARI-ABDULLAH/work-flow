@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BackLink } from "@/components/BackLink";
 import { Notice, Skeleton } from "@/components/Card";
 import { RequestView } from "@/components/RequestView";
 import { getRequest, listEvents, listParts } from "@/lib/requests";
@@ -9,24 +9,7 @@ import { getRole } from "@/lib/session";
 export default function RequestPage({ params, searchParams }: PageProps<"/requests/[requestNo]">) {
   return (
     <>
-      <Link
-        href="/work"
-        className="-my-2 -ml-1 flex min-h-11 items-center gap-1 self-start text-sm text-muted transition-colors active:text-navy"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          className="size-4"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12.5 4.5 7 10l5.5 5.5" />
-        </svg>
-        My work
-      </Link>
+      <BackLink href="/work">My work</BackLink>
       <Suspense fallback={<RequestSkeleton />}>
         <LoadRequest params={params} searchParams={searchParams} />
       </Suspense>

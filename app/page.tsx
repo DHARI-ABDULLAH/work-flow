@@ -1,4 +1,5 @@
 import { AppHeader } from "@/components/AppHeader";
+import { ResetDemo } from "@/components/ResetDemo";
 import { ROLES } from "@/lib/roles";
 import { signIn } from "./actions";
 
@@ -40,9 +41,10 @@ export default function SignInPage() {
           ))}
         </form>
 
-        <p className="mt-auto pt-8 text-center text-sm text-muted">
-          Demo data. Not real plant data.
-        </p>
+        <div className="mt-auto pt-8">
+          <ResetDemo />
+          <p className="text-center text-sm text-muted">Demo data. Not real plant data.</p>
+        </div>
       </main>
     </>
   );
