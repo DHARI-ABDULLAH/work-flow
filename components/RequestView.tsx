@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { performAction } from "@/app/(app)/requests/actions";
 import { Card, Notice } from "@/components/Card";
 import { PriorityChip, StatusChip } from "@/components/Chips";
 import { actionFor, type ActionSpec } from "@/lib/actions";
-import { formatDate, sentenceCase, splitPart } from "@/lib/format";
+import { formatDate, formatDateTime, sentenceCase, splitPart, todayInKuwait } from "@/lib/format";
 import { useLive } from "@/lib/live";
 import { getRequest, listEvents, listParts } from "@/lib/requests";
 import type { RoleId } from "@/lib/roles";
@@ -17,7 +17,16 @@ type Data = { request: RequestRow; events: EventRow[]; parts: PartRow[] };
 const LIVE_TABLES = ["requests", "events", "spare_parts", "equipment"] as const;
 
 /** One request: the same information for every role, plus this role's one action. */
-export function RequestView({ roleId, initial }: { roleId: RoleId; initial: Data }) {
+export function RequestView({
+  roleId,
+  initial,
+  justRaised = false,
+}: {
+  roleId: RoleId;
+  initial: Data;
+  /** True when the Operator has just saved this request. */
+  justRaised?: boolean;
+}) {
   // Starts with what the server loaded, then follows changes made on other phones.
   const [data, setData] = useState(initial);
   const requestNo = initial.request.request_no;
@@ -52,6 +61,14 @@ export function RequestView({ roleId, initial }: { roleId: RoleId; initial: Data
 
   return (
     <>
+      {justRaised ? (
+        <Card label="Request raised">
+          <p className="mt-1 text-4xl leading-tight font-medium text-navy tabular-nums">
+            {r.request_no}
+          </p>
+          <p className="mt-1 text-base text-muted">Use this number to follow the request.</p>
+        </Card>
+      ) : null}
       <Summary request={r} />
       <NextStep request={r}>
         <ActionPanel
@@ -73,8 +90,8 @@ export function RequestView({ roleId, initial }: { roleId: RoleId; initial: Data
 function Summary({ request: r }: { request: RequestRow }) {
   return (
     <Card>
-      <p className="text-sm text-muted">{r.request_no}</p>
-      <h1 className="mt-1 text-xl leading-snug font-medium text-navy">
+      <p className="text-base font-medium text-navy">{r.request_no}</p>
+      <h1 className="mt-1 text-xl leading-snug font-medium text-ink">
         {sentenceCase(r.work_description)}
       </h1>
       <p className="mt-1 text-base text-muted">
@@ -163,7 +180,7 @@ function ActionPanel({
     );
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInKuwait();
   const matching = parts.filter((p) =>
     (p.used_on ?? "").split(";").some((name) => name.trim() === request.equipment),
   );
@@ -335,29 +352,14 @@ function Details({ request: r }: { request: RequestRow }) {
   );
 }
 
-const noop = () => () => {};
-
-/** True once the page runs in the browser, where the device's clock is known. */
-function useInBrowser(): boolean {
-  return useSyncExternalStore(
-    noop,
-    () => true,
-    () => false,
-  );
-}
-
-/** "26-Nov-2026", with the local time for actions taken in the app. */
-function eventTime(at: string, inBrowser: boolean): string {
-  const date = new Date(at);
-  const seeded = date.getTime() % 86_400_000 === 0; // seed events carry a date only
-  if (seeded || !inBrowser || Number.isNaN(date.getTime())) return formatDate(at);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const local = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  return `${formatDate(local)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+/** "26-Nov-2026", with the Kuwait time for actions taken in the app. */
+function eventTime(at: string): string {
+  // Seed events are stored at 00:00 UTC of their date: they carry a date only.
+  const seeded = new Date(at).getTime() % 86_400_000 === 0;
+  return seeded ? formatDate(at) : formatDateTime(at);
 }
 
 function History({ events }: { events: EventRow[] }) {
-  const inBrowser = useInBrowser();
   return (
     <Card label="History">
       {events.length === 0 ? (
@@ -372,7 +374,7 @@ function History({ events }: { events: EventRow[] }) {
                   {sentenceCase(event.action)} by {event.role}
                 </p>
                 <p className="text-sm text-muted">
-                  {eventTime(event.at, inBrowser)}
+                  {eventTime(event.at)}
                   {event.note ? ` · ${sentenceCase(event.note)}` : ""}
                 </p>
               </div>

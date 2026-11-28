@@ -63,6 +63,15 @@ export type PartRow = {
   minimum_stock: number;
 };
 
+export type EquipmentRow = {
+  tag_no: string;
+  description: string;
+  main_equipment: string;
+  equipment: string;
+  unit: string;
+  running_status: "RUNNING" | "STANDBY" | "OUT OF SERVICE" | null;
+};
+
 export type EventRow = {
   id: number;
   request_no: string;

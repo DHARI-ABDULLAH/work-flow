@@ -141,7 +141,8 @@ Source file: `data/Work_Flow_Requests.xlsx` (the owner adds it to the repo).
   Last Update today, part fields empty, Remarks "NEW REQUEST - WAITING MAINTENANCE".
 - Add an `events` table (request_no, at, role, action, note) and write one row for
   every action. Seed one "raised" event per existing request.
-- Dates are shown as dd-Mon-yyyy (26-Nov-2026).
+- Dates are shown as dd-Mon-yyyy (26-Nov-2026). All dates and times are Kuwait time
+  (Asia/Kuwait), not UTC.
 - Provide a seed script and a "Reset demo" control that restores the seed data.
 
 Demo story that must stay true: Export Crude Pump P-204 has four

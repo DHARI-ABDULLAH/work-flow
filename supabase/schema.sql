@@ -7,12 +7,26 @@
 -- tables, so run supabase/seed.sql after it to put the demo data back.
 
 drop function if exists public.perform_action(text, text, text, text, date, text);
+drop function if exists public.raise_request(text, text, text, text, text);
 drop view if exists public.requests_with_priority;
 drop table if exists public.ai_answers cascade;
 drop table if exists public.events cascade;
 drop table if exists public.requests cascade;
 drop table if exists public.spare_parts cascade;
 drop table if exists public.equipment cascade;
+drop function if exists public.today();
+
+-- ---------------------------------------------------------------------------
+-- Today's date at the facility. Every date in the app is Kuwait time
+-- (Asia/Kuwait), not UTC.
+-- ---------------------------------------------------------------------------
+create function public.today()
+returns date
+language sql
+stable
+as $$
+  select (now() at time zone 'Asia/Kuwait')::date
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Equipment: one row per tag. Main units have a running status; accessories
@@ -59,7 +73,7 @@ create table public.spare_parts (
 -- ---------------------------------------------------------------------------
 create table public.requests (
   request_no        text primary key check (request_no ~ '^R-[0-9]+$'),
-  request_date      date not null default current_date,
+  request_date      date not null default public.today(),
   work_description  text not null,
   equipment_type    text not null
     check (equipment_type in ('CRUDE', 'GAS', 'WATER', 'WELL', 'CHEMICAL', 'UTILITY')),
@@ -80,7 +94,7 @@ create table public.requests (
                            'INSTALLED')),
   part_wait_hours   numeric,
   expected_date     date,   -- supplier order: expected delivery date
-  last_update       date not null default current_date,
+  last_update       date not null default public.today(),
   done_date         date,
   remarks           text not null default 'NEW REQUEST - WAITING MAINTENANCE',
   -- an open request always has an owner, a closed one has none
@@ -219,7 +233,7 @@ declare
   v_event  text;
   v_note   text;
   v_since  timestamptz;
-  v_today  date := current_date;
+  v_today  date := public.today();
   v_moved  text;
 begin
   v_owner := case p_action
@@ -433,11 +447,91 @@ end
 $$;
 
 -- ---------------------------------------------------------------------------
+-- raise_request: the Operator raises a new request. The database generates
+-- the number: one above the highest existing number. R-042 is the live demo
+-- request and sits outside the sequence, so it is ignored and never reused.
+-- ---------------------------------------------------------------------------
+create function public.raise_request(
+  p_role              text,
+  p_tag_no            text,
+  p_work_description  text,
+  p_work_type         text default 'CORRECTIVE',
+  p_equipment_stopped text default 'NO'
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  tag     public.equipment%rowtype;
+  v_seen  text;
+  v_next  integer;
+  v_no    text;
+begin
+  if p_role is distinct from 'Operator' then
+    raise exception 'Only the Operator can raise a request.';
+  end if;
+
+  select * into tag from public.equipment where tag_no = upper(trim(coalesce(p_tag_no, '')));
+  if not found then
+    raise exception 'Choose a tag from the equipment list.';
+  end if;
+
+  -- Short, capital letters: what was seen.
+  v_seen := upper(regexp_replace(trim(coalesce(p_work_description, '')), '\s+', ' ', 'g'));
+  if v_seen = '' then
+    raise exception 'Enter what was seen.';
+  end if;
+  if length(v_seen) > 120 then
+    raise exception 'Keep what was seen under 120 characters.';
+  end if;
+  if p_work_type is null or p_work_type not in ('CORRECTIVE', 'PREVENTIVE', 'INSPECTION') then
+    raise exception 'Choose the work type.';
+  end if;
+  if p_equipment_stopped is null or p_equipment_stopped not in ('YES', 'NO') then
+    raise exception 'Choose whether the equipment is stopped.';
+  end if;
+
+  -- One request number at a time, even when two phones save together.
+  perform pg_advisory_xact_lock(hashtext('work_flow.request_no'));
+  select coalesce(max(substring(request_no from 3)::integer), 0) + 1
+    into v_next
+    from public.requests
+   where request_no <> 'R-042';
+  if v_next = 42 then
+    v_next := 43;
+  end if;
+  v_no := 'R-' || lpad(v_next::text, 3, '0');
+
+  insert into public.requests (
+    request_no, request_date, work_description, equipment_type, equipment, unit, tag_no,
+    work_type, status, action_by, equipment_stopped, last_update, remarks
+  ) values (
+    v_no, public.today(), v_seen, tag.equipment_type, tag.equipment, tag.unit, tag.tag_no,
+    p_work_type, 'Pending', 'MAINTENANCE', p_equipment_stopped, public.today(),
+    'NEW REQUEST - WAITING MAINTENANCE'
+  );
+
+  -- A stopped unit is out of service until the Operator confirms it is back.
+  -- Priority is calculated from the units left, so it updates by itself.
+  if p_equipment_stopped = 'YES' then
+    update public.equipment set running_status = 'OUT OF SERVICE' where tag_no = tag.unit;
+  end if;
+
+  insert into public.events (request_no, role, action, note)
+  values (v_no, 'Operator', 'raised', 'NEW REQUEST - WAITING MAINTENANCE');
+
+  return v_no;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Row level security.
 -- The app signs in with role buttons (no passwords), so every visitor is the
 -- "anon" database role. Every table is readable and nothing is writable
--- directly. The only write path is perform_action() above, which checks the
--- role and the step before it changes anything.
+-- directly. The only write paths are raise_request() and perform_action()
+-- above, which check the role and the step before they change anything.
 -- ---------------------------------------------------------------------------
 alter table public.equipment   enable row level security;
 alter table public.spare_parts enable row level security;
@@ -467,6 +561,10 @@ grant select on public.equipment, public.spare_parts, public.requests,
 
 revoke all on function public.perform_action(text, text, text, text, date, text) from public;
 grant execute on function public.perform_action(text, text, text, text, date, text)
+  to anon, authenticated;
+
+revoke all on function public.raise_request(text, text, text, text, text) from public;
+grant execute on function public.raise_request(text, text, text, text, text)
   to anon, authenticated;
 
 -- ---------------------------------------------------------------------------

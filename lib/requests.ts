@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleId } from "./roles";
 import { errorDetail, explainQueryError, getSupabase } from "./supabase";
-import type { EventRow, PartRow, RequestRow, Result } from "./types";
+import type { EquipmentRow, EventRow, PartRow, RequestRow, Result } from "./types";
 import type { WorkItem } from "./work";
 
 const WORK_COLUMNS =
@@ -65,5 +65,15 @@ export function listParts(): Promise<Result<PartRow[]>> {
       .from("spare_parts")
       .select("part_no, part_name, used_on, in_store, reserved, available, on_order, minimum_stock")
       .order("part_no", { ascending: true }),
+  );
+}
+
+/** Every tag: the main units and their accessories. */
+export function listEquipment(): Promise<Result<EquipmentRow[]>> {
+  return read<EquipmentRow[]>("equipment", (client) =>
+    client
+      .from("equipment")
+      .select("tag_no, description, main_equipment, equipment, unit, running_status")
+      .order("tag_no", { ascending: true }),
   );
 }

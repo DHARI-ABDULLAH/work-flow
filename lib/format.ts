@@ -3,7 +3,39 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** Abbreviations that stay in capitals when text is shown in sentence case. */
 const KEEP_UPPER = new Set(["FCV", "LCV", "PCV", "MOV", "MCC", "AI"]);
 
-/** "2026-11-26" or a timestamp -> "26-Nov-2026". */
+/** Every date and time in the app is shown in Kuwait time, not UTC. */
+export const TIME_ZONE = "Asia/Kuwait";
+
+const KUWAIT_PARTS = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function kuwaitParts(date: Date): Record<string, string> {
+  return Object.fromEntries(KUWAIT_PARTS.formatToParts(date).map((part) => [part.type, part.value]));
+}
+
+/** Today's date in Kuwait as yyyy-mm-dd. */
+export function todayInKuwait(): string {
+  const p = kuwaitParts(new Date());
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+/** A moment in time -> "28-Nov-2026 15:32" in Kuwait time. */
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const p = kuwaitParts(date);
+  return `${p.day}-${MONTHS[Number(p.month) - 1]}-${p.year} ${p.hour}:${p.minute}`;
+}
+
+/** A calendar date ("2026-11-26", already a Kuwait date) -> "26-Nov-2026". */
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "";
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);

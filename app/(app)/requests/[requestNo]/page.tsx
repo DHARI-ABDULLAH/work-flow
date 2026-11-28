@@ -6,7 +6,7 @@ import { RequestView } from "@/components/RequestView";
 import { getRequest, listEvents, listParts } from "@/lib/requests";
 import { getRole } from "@/lib/session";
 
-export default function RequestPage({ params }: PageProps<"/requests/[requestNo]">) {
+export default function RequestPage({ params, searchParams }: PageProps<"/requests/[requestNo]">) {
   return (
     <>
       <Link
@@ -28,17 +28,21 @@ export default function RequestPage({ params }: PageProps<"/requests/[requestNo]
         My work
       </Link>
       <Suspense fallback={<RequestSkeleton />}>
-        <LoadRequest params={params} />
+        <LoadRequest params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function LoadRequest({ params }: Pick<PageProps<"/requests/[requestNo]">, "params">) {
+async function LoadRequest({
+  params,
+  searchParams,
+}: Pick<PageProps<"/requests/[requestNo]">, "params" | "searchParams">) {
   const role = await getRole();
   if (!role) redirect("/");
 
   const { requestNo: raw } = await params;
+  const justRaised = (await searchParams).raised === "1";
   const requestNo = decodeURIComponent(raw).trim().toUpperCase();
   if (!/^R-\d+$/.test(requestNo)) {
     return <Notice title="This is not a request number." detail="Request numbers look like R-405." />;
@@ -56,6 +60,7 @@ async function LoadRequest({ params }: Pick<PageProps<"/requests/[requestNo]">, 
     <RequestView
       key={requestNo}
       roleId={role.id}
+      justRaised={justRaised}
       initial={{
         request: request.data,
         events: events.ok ? events.data : [],
