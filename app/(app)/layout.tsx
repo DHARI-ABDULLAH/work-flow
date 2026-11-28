@@ -29,12 +29,25 @@ async function SignedInAs() {
   const role = await getRole();
   if (!role) return null;
   return (
-    <form action={signOut} className="flex items-center gap-1">
+    <form action={signOut} className="flex items-center gap-3">
       <span className="text-sm">{role.name}</span>
       <button
         type="submit"
-        className="min-h-11 rounded-lg px-2 text-sm text-white/70 transition-colors active:text-white"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/50 px-3.5 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-white/10 active:bg-white/15"
       >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          className="size-4 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 7h11M12 4l3 3-3 3" />
+          <path d="M16 13H5M8 10l-3 3 3 3" />
+        </svg>
         Switch role
       </button>
     </form>
