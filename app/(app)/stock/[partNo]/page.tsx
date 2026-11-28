@@ -42,7 +42,7 @@ async function LoadPart({ params }: Pick<PageProps<"/stock/[partNo]">, "params">
   return (
     <PartView
       key={partNo}
-      initial={{ part: part.data, requests: requests.ok ? requests.data : [] }}
+      initial={{ part: part.data, requests: requests.ok ? requests.data : null }}
     />
   );
 }

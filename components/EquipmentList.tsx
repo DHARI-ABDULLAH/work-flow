@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Skeleton } from "@/components/Card";
 import { CoverChip, PriorityChip, RunningStatus } from "@/components/Chips";
 import { SearchBox } from "@/components/SearchBox";
 import { Segments } from "@/components/Segments";
@@ -31,7 +32,8 @@ export function EquipmentList({
 }: {
   roleId: RoleId;
   initialEquipment: EquipmentRow[];
-  initialRequests: WorkItem[];
+  /** null = the requests could not be read yet; they are read again. */
+  initialRequests: WorkItem[] | null;
 }) {
   // Starts with what the server loaded, then follows changes made on other phones.
   const [equipment, setEquipment] = useState(initialEquipment);
@@ -52,7 +54,7 @@ export function EquipmentList({
   const groups = useMemo(() => groupEquipment(equipment), [equipment]);
   const requestsOf = useMemo(() => {
     const map = new Map<string, WorkItem[]>();
-    for (const request of requests) map.set(request.equipment, [...(map.get(request.equipment) ?? []), request]);
+    for (const request of requests ?? []) map.set(request.equipment, [...(map.get(request.equipment) ?? []), request]);
     return map;
   }, [requests]);
 
@@ -117,7 +119,13 @@ export function EquipmentList({
         {searching ? ` for “${query.trim()}”` : ""}
       </p>
 
-      {visible.length === 0 ? (
+      {visible.length === 0 && searching && requests === null ? (
+        // A request number may be what was typed: wait for the requests before saying "nothing found".
+        <div role="status" aria-label="Searching" className="rounded-2xl border border-line bg-card p-4">
+          <Skeleton className="h-4 w-3/5" />
+          <Skeleton className="mt-3 h-3 w-2/5" />
+        </div>
+      ) : visible.length === 0 ? (
         <p className="rounded-2xl border border-line bg-card p-4 text-base text-muted">
           {searching
             ? "Nothing found. Try an equipment name, a unit, a tag or a request number."

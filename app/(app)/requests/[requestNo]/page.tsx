@@ -46,8 +46,9 @@ async function LoadRequest({
       justRaised={justRaised}
       initial={{
         request: request.data,
-        events: events.ok ? events.data : [],
-        parts: parts.ok ? parts.data : [],
+        // null = not loaded: the page shows placeholders and reads it again, never "no history".
+        events: events.ok ? events.data : null,
+        parts: parts.ok ? parts.data : null,
       }}
     />
   );

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { performAction } from "@/app/(app)/requests/actions";
-import { Card, Notice } from "@/components/Card";
+import { Card, Notice, SectionSkeleton, Skeleton } from "@/components/Card";
 import { PriorityChip, StatusChip } from "@/components/Chips";
 import { actionFor, type ActionSpec } from "@/lib/actions";
 import { formatDate, formatDateTime, sentenceCase, splitPart, todayInKuwait } from "@/lib/format";
@@ -13,7 +13,8 @@ import type { RoleId } from "@/lib/roles";
 import type { EventRow, PartRow, PartStatus, RequestRow } from "@/lib/types";
 import { DEPARTMENT_LABEL, isOpen, priorityReason } from "@/lib/work";
 
-type Data = { request: RequestRow; events: EventRow[]; parts: PartRow[] };
+/** events and parts are null until they have been read. */
+type Data = { request: RequestRow; events: EventRow[] | null; parts: PartRow[] | null };
 
 const LIVE_TABLES = ["requests", "events", "spare_parts", "equipment"] as const;
 
@@ -30,6 +31,8 @@ export function RequestView({
 }) {
   // Starts with what the server loaded, then follows changes made on other phones.
   const [data, setData] = useState(initial);
+  // A read of the history that failed while there is still nothing to show.
+  const [eventsFailed, setEventsFailed] = useState(false);
   const requestNo = initial.request.request_no;
 
   async function refresh() {
@@ -38,6 +41,7 @@ export function RequestView({
       listEvents(requestNo),
       listParts(),
     ]);
+    setEventsFailed(!events.ok);
     setData((current) => ({
       request: request.ok && request.data ? request.data : current.request,
       events: events.ok ? events.data : current.events,
@@ -48,7 +52,7 @@ export function RequestView({
 
   const r = data.request;
   const partNo = splitPart(r.spare_part)?.partNo ?? null;
-  const part = data.parts.find((p) => p.part_no === partNo) ?? null;
+  const part = data.parts?.find((p) => p.part_no === partNo) ?? null;
 
   // A request with no spare part is not Store work.
   if (roleId === "store_keeper" && !r.spare_part) {
@@ -72,13 +76,20 @@ export function RequestView({
       ) : null}
       <Summary request={r} />
       <NextStep request={r}>
-        <ActionPanel
-          key={r.step}
-          spec={actionFor(roleId, r, part)}
-          request={r}
-          parts={data.parts}
-          onDone={refresh}
-        />
+        {data.parts === null && r.spare_part ? (
+          // The action depends on the stock: wait for it instead of offering the wrong button.
+          <div role="status" aria-label="Loading the next action" className="mt-4">
+            <Skeleton className="h-12 w-full rounded-xl" />
+          </div>
+        ) : (
+          <ActionPanel
+            key={r.step}
+            spec={actionFor(roleId, r, part)}
+            request={r}
+            parts={data.parts ?? []}
+            onDone={refresh}
+          />
+        )}
       </NextStep>
       {r.spare_part ? (
         <SparePart
@@ -88,7 +99,11 @@ export function RequestView({
         />
       ) : null}
       <Details request={r} historyHref={roleId !== "store_keeper" ? `/equipment/${r.unit}` : undefined} />
-      <History events={data.events} />
+      {data.events === null ? (
+        <SectionSkeleton label="History" rows={3} failed={eventsFailed} />
+      ) : (
+        <History events={data.events} />
+      )}
     </>
   );
 }

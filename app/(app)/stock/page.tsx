@@ -41,7 +41,7 @@ async function Stock() {
       <StockList
         roleId={role.id}
         initialParts={parts.data}
-        initialRequests={requests.ok ? requests.data : []}
+        initialRequests={requests.ok ? requests.data : null}
       />
     </>
   );

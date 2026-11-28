@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { BackLink } from "@/components/BackLink";
 import { Notice, Skeleton } from "@/components/Card";
 import { UnitView } from "@/components/UnitView";
+import { modelId } from "@/lib/advisor/claude";
 import { getSavedAdvice, listEquipment, listUnitRequests } from "@/lib/requests";
 import { getRole } from "@/lib/session";
 
@@ -35,7 +36,12 @@ async function LoadUnit({ params }: Pick<PageProps<"/equipment/[unit]">, "params
     return <Notice title="This is not a unit tag." detail="Unit tags look like P-204." />;
   }
 
-  const equipment = await listEquipment();
+  // One round trip, not three: the history and the saved advice do not depend on the equipment.
+  const [equipment, history, advice] = await Promise.all([
+    listEquipment(),
+    listUnitRequests(tag),
+    getSavedAdvice(role.id, tag),
+  ]);
   if (!equipment.ok) return <Notice title={equipment.title} detail={equipment.detail} />;
 
   const row = equipment.data.find((candidate) => candidate.tag_no === tag);
@@ -43,13 +49,15 @@ async function LoadUnit({ params }: Pick<PageProps<"/equipment/[unit]">, "params
   // An accessory has no history page of its own: it belongs to its unit.
   if (row.tag_no !== row.unit) redirect(`/equipment/${row.unit}`);
 
-  const [history, advice] = await Promise.all([listUnitRequests(tag), getSavedAdvice(role.id, tag)]);
   return (
     <UnitView
       key={tag}
+      roleId={role.id}
       unitTag={tag}
-      initial={{ equipment: equipment.data, history: history.ok ? history.data : [] }}
-      initialAdvice={advice.ok ? advice.data : null}
+      // null = not loaded: the page shows placeholders and reads it again, never an empty list.
+      initial={{ equipment: equipment.data, history: history.ok ? history.data : null }}
+      initialAdvice={advice.ok ? advice.data : undefined}
+      model={modelId()}
     />
   );
 }

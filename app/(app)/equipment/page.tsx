@@ -39,7 +39,7 @@ async function Equipment() {
       <EquipmentList
         roleId={role.id}
         initialEquipment={equipment.data}
-        initialRequests={requests.ok ? requests.data : []}
+        initialRequests={requests.ok ? requests.data : null}
       />
     </>
   );

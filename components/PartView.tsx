@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Card } from "@/components/Card";
+import { Card, SectionSkeleton } from "@/components/Card";
 import { Chevron } from "@/components/Chevron";
 import { BelowMinimumChip, PriorityChip } from "@/components/Chips";
 import { Figure } from "@/components/StockList";
@@ -13,7 +13,8 @@ import { WAITING_LABEL, isBelowMinimum, requestsForPart, usedOn, type PartReques
 import type { PartRow } from "@/lib/types";
 import { sortForWork } from "@/lib/work";
 
-type Data = { part: PartRow; requests: PartRequest[] };
+/** requests is null until the requests that use parts have been read. */
+type Data = { part: PartRow; requests: PartRequest[] | null };
 
 const LIVE_TABLES = ["spare_parts", "requests"] as const;
 
@@ -21,10 +22,13 @@ const LIVE_TABLES = ["spare_parts", "requests"] as const;
 export function PartView({ initial }: { initial: Data }) {
   // Starts with what the server loaded, then follows changes made on other phones.
   const [data, setData] = useState(initial);
+  // A read of the requests that failed while there is still nothing to show.
+  const [requestsFailed, setRequestsFailed] = useState(false);
   const partNo = initial.part.part_no;
 
   useLive(`part-${partNo}`, LIVE_TABLES, async () => {
     const [part, requests] = await Promise.all([getPart(partNo), listPartRequests()]);
+    setRequestsFailed(!requests.ok);
     setData((current) => ({
       part: part.ok && part.data ? part.data : current.part,
       requests: requests.ok ? requests.data : current.requests,
@@ -32,7 +36,8 @@ export function PartView({ initial }: { initial: Data }) {
   });
 
   const { part } = data;
-  const { reserved, waiting } = useMemo(() => {
+  const lists = useMemo(() => {
+    if (data.requests === null) return null;
     const found = requestsForPart(partNo, data.requests);
     return { reserved: sortForWork(found.reserved), waiting: sortForWork(found.waiting) };
   }, [partNo, data.requests]);
@@ -65,27 +70,36 @@ export function PartView({ initial }: { initial: Data }) {
         </p>
       </Card>
 
-      <RequestGroup
-        label="Reserved against"
-        count={reserved.length}
-        hint="Stock is held for these requests until the Store Keeper sends it."
-        empty="No request holds this part."
-        requests={reserved}
-        detail={() => "Ready to send"}
-      />
+      {lists === null ? (
+        <>
+          <SectionSkeleton label="Reserved against" failed={requestsFailed} />
+          <SectionSkeleton label="Waiting for this part" failed={requestsFailed} />
+        </>
+      ) : (
+        <>
+          <RequestGroup
+            label="Reserved against"
+            count={lists.reserved.length}
+            hint="Stock is held for these requests until the Store Keeper sends it."
+            empty="No request holds this part."
+            requests={lists.reserved}
+            detail={() => "Ready to send"}
+          />
 
-      <RequestGroup
-        label="Waiting for this part"
-        count={waiting.length}
-        hint="The Store has not got the part for these requests yet."
-        empty="No request is waiting for this part."
-        requests={waiting}
-        detail={(request) =>
-          `${request.part_status ? (WAITING_LABEL[request.part_status] ?? "") : ""}${
-            request.expected_date ? ` · expected ${formatDate(request.expected_date)}` : ""
-          }`
-        }
-      />
+          <RequestGroup
+            label="Waiting for this part"
+            count={lists.waiting.length}
+            hint="The Store has not got the part for these requests yet."
+            empty="No request is waiting for this part."
+            requests={lists.waiting}
+            detail={(request) =>
+              `${request.part_status ? (WAITING_LABEL[request.part_status] ?? "") : ""}${
+                request.expected_date ? ` · expected ${formatDate(request.expected_date)}` : ""
+              }`
+            }
+          />
+        </>
+      )}
     </>
   );
 }

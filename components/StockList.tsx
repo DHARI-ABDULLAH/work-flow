@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Chevron } from "@/components/Chevron";
+import { Skeleton } from "@/components/Card";
 import { BelowMinimumChip } from "@/components/Chips";
 import { SearchBox } from "@/components/SearchBox";
 import { Segments } from "@/components/Segments";
@@ -32,7 +33,8 @@ export function StockList({
 }: {
   roleId: RoleId;
   initialParts: PartRow[];
-  initialRequests: PartRequest[];
+  /** null = the requests could not be read yet; they are read again. */
+  initialRequests: PartRequest[] | null;
 }) {
   // Starts with what the server loaded, then follows changes made on other phones.
   const [parts, setParts] = useState(initialParts);
@@ -50,7 +52,7 @@ export function StockList({
   const terms = useMemo(() => searchTerms(query), [query]);
   const searching = terms.length > 0;
 
-  const index = useMemo(() => buildStockIndex(parts, requests), [parts, requests]);
+  const index = useMemo(() => buildStockIndex(parts, requests ?? []), [parts, requests]);
   const counts = useMemo(
     () => ({
       all: parts.length,
@@ -95,7 +97,13 @@ export function StockList({
         {searching ? ` for “${query.trim()}”` : ""}
       </p>
 
-      {visible.length === 0 ? (
+      {visible.length === 0 && searching && requests === null ? (
+        // A request number may be what was typed: wait for the requests before saying "nothing found".
+        <div role="status" aria-label="Searching" className="rounded-2xl border border-line bg-card p-4">
+          <Skeleton className="h-4 w-3/5" />
+          <Skeleton className="mt-3 h-3 w-2/5" />
+        </div>
+      ) : visible.length === 0 ? (
         <p className="rounded-2xl border border-line bg-card p-4 text-base text-muted">
           {searching
             ? "Nothing found. Try a part code, a part name, a request number or a tag."

@@ -3,36 +3,47 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AdvicePanel } from "@/components/AdvicePanel";
-import { Card, Notice } from "@/components/Card";
+import { Card, Notice, SectionSkeleton } from "@/components/Card";
 import { Chevron } from "@/components/Chevron";
 import { CoverChip, OverdueChip, PriorityChip, RunningStatus, StatusChip } from "@/components/Chips";
+import { unitInputs } from "@/lib/advisor/inputs";
 import type { SavedAdvice } from "@/lib/advisor/types";
 import { groupEquipment, repeatFaults, unitSentence, type HistoryItem } from "@/lib/equipment";
 import { formatDate, requestNumber, sentenceCase, todayInKuwait } from "@/lib/format";
 import { useLive } from "@/lib/live";
 import { listEquipment, listUnitRequests } from "@/lib/requests";
+import type { RoleId } from "@/lib/roles";
 import { serviceStatus } from "@/lib/service";
 import type { EquipmentRow } from "@/lib/types";
 
-type Data = { equipment: EquipmentRow[]; history: HistoryItem[] };
+/** history is null until the requests of the unit have been read. */
+type Data = { equipment: EquipmentRow[]; history: HistoryItem[] | null };
 
 const LIVE_TABLES = ["equipment", "requests"] as const;
 
 /** One unit: its status and cover, service dates, repeat faults and the history of its requests. */
 export function UnitView({
+  roleId,
   unitTag,
   initial,
   initialAdvice,
+  model,
 }: {
+  roleId: RoleId;
   unitTag: string;
   initial: Data;
-  /** The newest saved AI answer for this role and unit, if there is one. */
-  initialAdvice: SavedAdvice | null;
+  /** The newest saved AI answer for this role and unit: null = none saved, undefined = not read yet. */
+  initialAdvice: SavedAdvice | null | undefined;
+  /** The model the AI advice asks (its API id). */
+  model: string;
 }) {
   // Starts with what the server loaded, then follows changes made on other phones.
   const [data, setData] = useState(initial);
+  // A read of the history that failed while there is still nothing to show.
+  const [historyFailed, setHistoryFailed] = useState(false);
   useLive(`unit-${unitTag}`, LIVE_TABLES, async () => {
     const [equipment, history] = await Promise.all([listEquipment(), listUnitRequests(unitTag)]);
+    setHistoryFailed(!history.ok);
     setData((current) => ({
       equipment: equipment.ok ? equipment.data : current.equipment,
       history: history.ok ? history.data : current.history,
@@ -43,13 +54,15 @@ export function UnitView({
   // Newest first.
   const history = useMemo(
     () =>
+      data.history &&
       [...data.history].sort(
         (a, b) =>
           b.request_date.localeCompare(a.request_date) || requestNumber(b.request_no) - requestNumber(a.request_no),
       ),
     [data.history],
   );
-  const repeats = useMemo(() => repeatFaults(history), [history]);
+  const repeats = useMemo(() => (history ? repeatFaults(history) : null), [history]);
+  const inputs = useMemo(() => (history ? unitInputs(unitTag, history) : null), [history, unitTag]);
 
   const group = groups.find((candidate) => candidate.units.some((unit) => unit.tag_no === unitTag));
   const unit = group?.units.find((candidate) => candidate.tag_no === unitTag);
@@ -100,6 +113,9 @@ export function UnitView({
         </dl>
       </Card>
 
+      {repeats === null ? (
+        <SectionSkeleton label="Repeat faults" failed={historyFailed} />
+      ) : (
       <Card label={`Repeat faults (${repeats.length})`}>
         {repeats.length === 0 ? (
           <p className="mt-1 text-base text-muted">No repeat faults on this unit.</p>
@@ -153,14 +169,21 @@ export function UnitView({
           </>
         )}
       </Card>
+      )}
 
       <AdvicePanel
+        roleId={roleId}
         unit={unitTag}
         initial={initialAdvice}
         title="AI advice"
         intro={`Advice for ${unitTag} only, from its history, service and parts.`}
+        inputs={inputs}
+        model={model}
       />
 
+      {history === null ? (
+        <SectionSkeleton label="History" rows={4} failed={historyFailed} />
+      ) : (
       <Card label={`History (${history.length})`}>
         {history.length === 0 ? (
           <p className="mt-1 text-base text-muted">No requests on this unit.</p>
@@ -197,6 +220,7 @@ export function UnitView({
           </>
         )}
       </Card>
+      )}
     </>
   );
 }

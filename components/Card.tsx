@@ -39,3 +39,36 @@ export function Skeleton({ className = "" }: { className?: string }) {
     />
   );
 }
+
+/**
+ * A card that holds the place of a list that has not loaded yet. It never shows a
+ * count or an empty-state message: only soft lines. If the read failed, it says so.
+ */
+export function SectionSkeleton({
+  label,
+  rows = 2,
+  failed = false,
+}: {
+  label: string;
+  rows?: number;
+  failed?: boolean;
+}) {
+  return (
+    <Card label={label}>
+      {failed ? (
+        <p role="alert" className="mt-1 text-base text-muted">
+          This could not be loaded. Trying again.
+        </p>
+      ) : (
+        <div role="status" aria-label={`Loading ${label.toLowerCase()}`} className="mt-3 flex flex-col gap-4">
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i}>
+              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="mt-2 h-3 w-1/2" />
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}

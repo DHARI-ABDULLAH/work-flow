@@ -48,6 +48,8 @@ export type Advice = {
     generated_at: string;
     scope: "role" | "unit";
     unit?: string;
+    /** What was sent to the AI, in words with the real numbers ("79 open requests"). */
+    inputs?: string[];
     /** Request numbers the AI cited that are not in the data; they were removed. */
     removed_evidence?: string[];
   };

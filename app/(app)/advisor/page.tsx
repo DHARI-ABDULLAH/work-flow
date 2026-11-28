@@ -2,9 +2,14 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AdvicePanel, AdviceSkeleton } from "@/components/AdvicePanel";
 import { Skeleton } from "@/components/Card";
+import { modelId } from "@/lib/advisor/claude";
+import { loadAdvisorInput } from "@/lib/advisor/data";
+import { roleInputs } from "@/lib/advisor/inputs";
+import { todayInKuwait } from "@/lib/format";
 import { getSavedAdvice } from "@/lib/requests";
 import type { RoleId } from "@/lib/roles";
 import { getRole } from "@/lib/session";
+import { getSupabase } from "@/lib/supabase";
 
 const FOCUS: Record<RoleId, { intro: string; topics: string[] }> = {
   operator: {
@@ -46,15 +51,24 @@ async function Advisor() {
   const role = await getRole();
   if (!role) redirect("/");
 
-  // The saved answer is shown first; the button asks for a new one.
-  const saved = await getSavedAdvice(role.id, null);
+  // The saved answer is shown first; the button asks for a new one. The numbers that
+  // the AI will be given are counted now, so the page can show them.
+  const supabase = getSupabase();
+  const [saved, loaded] = await Promise.all([
+    getSavedAdvice(role.id, null),
+    supabase.ok ? loadAdvisorInput(supabase.client, todayInKuwait()) : Promise.resolve(null),
+  ]);
   return (
     <AdvicePanel
+      roleId={role.id}
       unit={null}
-      initial={saved.ok ? saved.data : null}
+      // undefined = the saved answer could not be read; the panel reads it again and never claims "nothing saved".
+      initial={saved.ok ? saved.data : undefined}
       title={`Advice for the ${role.name}`}
       intro={FOCUS[role.id].intro}
       topics={FOCUS[role.id].topics}
+      inputs={loaded?.ok ? roleInputs(loaded.input, role.id) : null}
+      model={modelId()}
     />
   );
 }

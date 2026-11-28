@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ROLE_LABEL } from "@/lib/actions";
 import { AdvisorError, askClaude, keyIsSet, modelId } from "@/lib/advisor/claude";
 import { loadAdvisorInput } from "@/lib/advisor/data";
+import { roleInputs, unitInputs } from "@/lib/advisor/inputs";
 import { buildRoleFacts, buildUnitFacts } from "@/lib/advisor/facts";
 import { systemPrompt, userMessage } from "@/lib/advisor/prompts";
 import type { Advice, AdviceResponse } from "@/lib/advisor/types";
@@ -90,6 +91,9 @@ export async function POST(request: Request) {
         generated_at: generatedAt,
         scope: unit ? "unit" : "role",
         ...(unit ? { unit } : {}),
+        inputs: unit
+          ? unitInputs(unit, loaded.input.requests.filter((item) => item.unit === unit))
+          : roleInputs(loaded.input, role.id),
         ...(checked.removedEvidence.length ? { removed_evidence: checked.removedEvidence } : {}),
       },
     };
