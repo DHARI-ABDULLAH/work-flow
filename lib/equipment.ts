@@ -117,28 +117,83 @@ export function coverSentence(group: EquipmentGroup): string {
   }
 }
 
+/** "P-204 is out of service." Only the unit's own state. */
+function unitState(unit: Pick<EquipmentRow, "tag_no" | "running_status">): string {
+  switch (unit.running_status) {
+    case "RUNNING":
+      return `${unit.tag_no} is running.`;
+    case "STANDBY":
+      return `${unit.tag_no} is on standby.`;
+    case "OUT OF SERVICE":
+      return `${unit.tag_no} is out of service.`;
+    default:
+      return "";
+  }
+}
+
+/**
+ * The message at the top of a unit page: this unit's own state first, then the
+ * state of its equipment. For P-202: "P-202 is running. P-204 is out of service,
+ * so there is no spare until it is fixed."
+ */
+export function unitSentence(group: EquipmentGroup, unit: Pick<EquipmentRow, "tag_no" | "running_status">): string {
+  const own = unitState(unit);
+  const isDown = unit.running_status === "OUT OF SERVICE";
+  const others = group.down.filter((down) => down.tag_no !== unit.tag_no);
+
+  let equipment: string;
+  if (group.cover === "FULL") {
+    equipment = "All three units are available.";
+  } else if (isDown) {
+    equipment =
+      group.cover === "NONE"
+        ? others.length > 0
+          ? `No standby is left. ${tagList(others)} ${others.length > 1 ? "are" : "is"} also out of service. Fix first.`
+          : "No standby is left. Fix first."
+        : "Fix it to get the spare back before the next fault.";
+  } else {
+    const many = others.length > 1;
+    equipment =
+      group.cover === "NONE"
+        ? `No standby is left. ${tagList(others)} ${many ? "are" : "is"} out of service. Fix first.`
+        : `${tagList(others)} ${many ? "are" : "is"} out of service, so there is no spare until ${many ? "they are" : "it is"} fixed.`;
+  }
+  return `${own} ${equipment}`.trim();
+}
+
 /** What a request needs to be counted as a repeat. */
 export type RepeatInput = Pick<
   HistoryItem,
-  "request_no" | "request_date" | "work_description" | "tag_no" | "work_type" | "status"
+  "request_no" | "request_date" | "work_description" | "tag_no" | "work_type" | "status" | "done_date"
 >;
 
 export type RepeatFault = {
   tag: string;
   description: string;
-  /** Oldest first. */
+  /** The requests that count, oldest first. */
   requests: { request_no: string; date: string }[];
   /** Days between one request and the next. */
   gaps: number[];
   average: number;
+  /** Raised while the earlier request for the same job was still open. Not counted. */
+  duplicates: { request_no: string; date: string; of: string }[];
+};
+
+type JobGroup<T> = {
+  /** Each one raised after the one before it was Done. The first is not a repeat of anything. */
+  chain: T[];
+  duplicates: { request: T; of: string }[];
 };
 
 /**
- * The same fault on the same tag more than once: a corrective job with the same
- * description. Cancelled requests are not counted, and planned work (service,
- * inspection) repeats on purpose, so it is not a fault.
+ * Groups corrective requests by tag and job, oldest first, and tells a repeat
+ * from a duplicate. A request is a repeat only when the earlier request for the
+ * same job on the same tag was already Done on the day the new one was raised
+ * (or before). If the earlier one was still open, the new one is a duplicate
+ * of it. Cancelled requests are left out, and so is planned work (service,
+ * inspection), which repeats on purpose.
  */
-export function repeatFaults<T extends RepeatInput>(history: T[]): RepeatFault[] {
+function groupJobs<T extends RepeatInput>(history: T[]): JobGroup<T>[] {
   const groups = new Map<string, T[]>();
   for (const request of history) {
     if (request.work_type !== "CORRECTIVE" || request.status === "Cancelled") continue;
@@ -146,20 +201,36 @@ export function repeatFaults<T extends RepeatInput>(history: T[]): RepeatFault[]
     groups.set(key, [...(groups.get(key) ?? []), request]);
   }
 
-  const found: RepeatFault[] = [];
-  for (const list of groups.values()) {
-    if (list.length < 2) continue;
+  return [...groups.values()].map((list) => {
     const sorted = [...list].sort(
       (a, b) =>
         a.request_date.localeCompare(b.request_date) || requestNumber(a.request_no) - requestNumber(b.request_no),
     );
-    const gaps = sorted.slice(1).map((request, index) => daysBetween(sorted[index].request_date, request.request_date));
+    const chain: T[] = [sorted[0]];
+    const duplicates: JobGroup<T>["duplicates"] = [];
+    for (const request of sorted.slice(1)) {
+      const earlier = chain[chain.length - 1];
+      const closed = earlier.status === "Done" && earlier.done_date !== null && earlier.done_date <= request.request_date;
+      if (closed) chain.push(request);
+      else duplicates.push({ request, of: earlier.request_no });
+    }
+    return { chain, duplicates };
+  });
+}
+
+/** The same fault on the same tag again, after the earlier one was Done. Duplicates are listed apart. */
+export function repeatFaults<T extends RepeatInput>(history: T[]): RepeatFault[] {
+  const found: RepeatFault[] = [];
+  for (const { chain, duplicates } of groupJobs(history)) {
+    if (chain.length < 2) continue;
+    const gaps = chain.slice(1).map((request, index) => daysBetween(chain[index].request_date, request.request_date));
     found.push({
-      tag: sorted[0].tag_no,
-      description: sorted[0].work_description,
-      requests: sorted.map((request) => ({ request_no: request.request_no, date: request.request_date })),
+      tag: chain[0].tag_no,
+      description: chain[0].work_description,
+      requests: chain.map((request) => ({ request_no: request.request_no, date: request.request_date })),
       gaps,
       average: Math.round(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length),
+      duplicates: duplicates.map(({ request, of }) => ({ request_no: request.request_no, date: request.request_date, of })),
     });
   }
   return found.sort(
@@ -167,6 +238,11 @@ export function repeatFaults<T extends RepeatInput>(history: T[]): RepeatFault[]
       b.requests.length - a.requests.length ||
       b.requests[b.requests.length - 1].date.localeCompare(a.requests[a.requests.length - 1].date),
   );
+}
+
+/** Request numbers raised as a duplicate of a request that was still open. */
+export function duplicateNumbers<T extends RepeatInput>(history: T[]): Set<string> {
+  return new Set(groupJobs(history).flatMap((group) => group.duplicates.map(({ request }) => request.request_no)));
 }
 
 /** A request or an accessory that the search found, and the unit it opens. */

@@ -7,7 +7,7 @@ import { Card, Notice } from "@/components/Card";
 import { Chevron } from "@/components/Chevron";
 import { CoverChip, OverdueChip, PriorityChip, RunningStatus, StatusChip } from "@/components/Chips";
 import type { SavedAdvice } from "@/lib/advisor/types";
-import { coverSentence, groupEquipment, repeatFaults, type HistoryItem } from "@/lib/equipment";
+import { groupEquipment, repeatFaults, unitSentence, type HistoryItem } from "@/lib/equipment";
 import { formatDate, requestNumber, sentenceCase, todayInKuwait } from "@/lib/format";
 import { useLive } from "@/lib/live";
 import { listEquipment, listUnitRequests } from "@/lib/requests";
@@ -70,7 +70,7 @@ export function UnitView({
           {group.priority && unit.running_status === "OUT OF SERVICE" ? (
             <PriorityChip priority={group.priority} />
           ) : null}
-          <p className="text-sm text-muted">{coverSentence(group)}</p>
+          <p className="text-sm text-muted">{unitSentence(group, unit)}</p>
         </div>
         <p className="mt-2 text-sm text-muted">
           {group.unitsLeft} of {group.units.length} units available · {unit.accessories.length} accessories
@@ -105,7 +105,9 @@ export function UnitView({
           <p className="mt-1 text-base text-muted">No repeat faults on this unit.</p>
         ) : (
           <>
-            <p className="mt-1 text-sm text-muted">The same fault on the same tag, more than once.</p>
+            <p className="mt-1 text-sm text-muted">
+              The same fault on the same tag, raised again after the earlier request was done.
+            </p>
             <ul className="mt-2 divide-y divide-line">
               {repeats.map((fault) => (
                 <li key={`${fault.tag}-${fault.description}`} className="py-3">
@@ -127,6 +129,24 @@ export function UnitView({
                       </Link>
                     ))}
                   </div>
+                  {fault.duplicates.length > 0 ? (
+                    <ul className="mt-1 flex flex-col">
+                      {fault.duplicates.map((duplicate) => (
+                        <li key={duplicate.request_no}>
+                          <Link
+                            href={`/requests/${duplicate.request_no}`}
+                            className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted transition-colors active:text-navy"
+                          >
+                            <span className="inline-flex shrink-0 items-center rounded-full bg-page px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted">
+                              Duplicate
+                            </span>
+                            <span className="text-navy">{duplicate.request_no}</span>
+                            <span>duplicate of {duplicate.of}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -147,7 +167,7 @@ export function UnitView({
         ) : (
           <>
             <p className="mt-1 text-sm text-muted">
-              Every request on {unit.tag_no} and its accessories, newest first.
+              Every request on {unit.tag_no} and its accessories in the last 12 months, newest first.
             </p>
             <ul className="mt-2 divide-y divide-line">
               {history.map((request) => (

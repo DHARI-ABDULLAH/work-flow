@@ -1,4 +1,4 @@
-import { COVER_LABEL, groupEquipment, repeatFaults, type EquipmentGroup, type UnitInfo } from "../equipment";
+import { COVER_LABEL, duplicateNumbers, groupEquipment, repeatFaults, type EquipmentGroup, type UnitInfo } from "../equipment";
 import { formatDate, splitPart } from "../format";
 import type { RoleId } from "../roles";
 import { daysBetween, serviceStatus } from "../service";
@@ -21,7 +21,8 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 const unique = <T>(values: T[]) => [...new Set(values)];
 
 // ---------------------------------------------------------------------------
-// Repeats: the same corrective job on the same tag more than once.
+// Repeats: the same corrective job on the same tag again, after the earlier one was Done.
+// A request raised while the earlier one was still open is a duplicate and is not counted.
 // ---------------------------------------------------------------------------
 
 function repeatInfos(requests: AdvisorRequest[], today: string) {
@@ -43,6 +44,7 @@ function repeatInfos(requests: AdvisorRequest[], today: string) {
       days_since_last: daysBetween(lastDate, today),
       parts_used: unique(members.map(partNoOf).filter((no): no is string => no !== null)),
       still_open: members.filter(isOpen).map((request) => request.request_no),
+      duplicates_not_counted: fault.duplicates.map((item) => `${item.request_no} duplicate of ${item.of}`),
     };
   });
 }
@@ -140,9 +142,12 @@ type PartFact = ReturnType<typeof partFacts>[number];
 function qualityFlags(input: AdvisorInput, groups: EquipmentGroup[]) {
   const intervalOf = new Map(groups.flatMap((group) => group.units.map((unit) => [unit.tag_no, unit.service_every_months] as const)));
   const used = new Map<string, AdvisorRequest[]>();
+  // A duplicate of an open request is the same job, not a second failure of the part.
+  const duplicates = duplicateNumbers(input.requests);
   for (const request of input.requests) {
     const partNo = partNoOf(request);
     if (!partNo || request.work_type !== "CORRECTIVE" || request.status === "Cancelled") continue;
+    if (duplicates.has(request.request_no)) continue;
     const key = `${partNo}\u0000${request.tag_no}`;
     used.set(key, [...(used.get(key) ?? []), request]);
   }
@@ -291,7 +296,8 @@ function hasRisk(change: ReturnType<typeof changeOverFacts>): boolean {
 const NOTES = {
   today_is: "Dates are written dd-Mon-yyyy. Every number below was calculated by the application; use them exactly as given.",
   next_service: "next_service = last_service + service_every_months. overdue_days is days past next_service.",
-  repeats: "A repeat is the same corrective job on the same tag more than once (cancelled requests are not counted).",
+  repeats:
+    "A repeat is the same corrective job on the same tag raised again after the earlier request was Done. A request raised while the earlier one was still open is a duplicate: it is not counted as a repeat (duplicates_not_counted). Cancelled requests are not counted.",
   suggested_interval_months:
     "Only present when a fault repeated 3 or more times, faster than the current interval. It is the average days between repeats converted to months.",
   suggested_order_quantity:

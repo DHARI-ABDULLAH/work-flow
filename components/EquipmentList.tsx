@@ -96,7 +96,7 @@ export function EquipmentList({
 
   return (
     <>
-      <SearchBox value={query} onChange={setQuery} placeholder="Search equipment, unit or tag" />
+      <SearchBox value={query} onChange={setQuery} placeholder="Search equipment, unit, tag or request" />
 
       <Segments
         label="Show"
