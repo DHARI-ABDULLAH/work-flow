@@ -1,5 +1,8 @@
+import { COVER_LABEL, type Cover } from "@/lib/equipment";
+import type { EquipmentRow, Priority, Status } from "@/lib/types";
 import { PRIORITY_LABEL } from "@/lib/work";
-import type { Priority, Status } from "@/lib/types";
+
+type RunningStatusValue = NonNullable<EquipmentRow["running_status"]>;
 
 const CHIP = "inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap";
 
@@ -20,6 +23,27 @@ const PRIORITY_STYLE: Record<Priority, string> = {
 
 export function StatusChip({ status }: { status: Status }) {
   return <span className={`${CHIP} ${STATUS_STYLE[status] ?? "bg-page text-muted"}`}>{status}</span>;
+}
+
+const COVER_STYLE: Record<Cover, string> = {
+  NONE: "bg-critical-bg text-critical-fg",
+  SPARE_DOWN: "bg-high-bg text-high-fg",
+  FULL: "bg-low-bg text-low-fg",
+};
+
+/** How well an equipment is covered: Full cover, Spare unit down or No standby. */
+export function CoverChip({ cover }: { cover: Cover }) {
+  return <span className={`${CHIP} ${COVER_STYLE[cover]}`}>{COVER_LABEL[cover]}</span>;
+}
+
+/** A unit's running status. Only a unit that is out of service is marked. */
+export function RunningStatus({ status }: { status: RunningStatusValue | null }) {
+  if (status === "OUT OF SERVICE") {
+    return <span className={`${CHIP} bg-cancelled-bg text-cancelled-fg`}>Out of service</span>;
+  }
+  if (status === "STANDBY") return <span className="text-sm text-muted">Standby</span>;
+  if (status === "RUNNING") return <span className="text-sm text-ink">Running</span>;
+  return null;
 }
 
 /** Marks a spare part with fewer in store than the minimum stock. */

@@ -1,40 +1,82 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { BelowMinimumChip } from "@/components/Chips";
+import { SearchBox } from "@/components/SearchBox";
+import { Segments } from "@/components/Segments";
 import { sentenceCase } from "@/lib/format";
 import { useLive } from "@/lib/live";
-import { listParts } from "@/lib/requests";
-import { isBelowMinimum } from "@/lib/stock";
+import { listPartRequests, listParts } from "@/lib/requests";
+import type { RoleId } from "@/lib/roles";
+import { isExactPartCode, matchesAnyTerm, matchesSearch, searchTerms } from "@/lib/search";
+import { useStoredText } from "@/lib/stored-text";
+import {
+  buildStockIndex,
+  isBelowMinimum,
+  matchesStockFilter,
+  type PartRequest,
+  type StockEntry,
+  type StockFilter,
+} from "@/lib/stock";
 import type { PartRow } from "@/lib/types";
 
-const LIVE_TABLES = ["spare_parts"] as const;
-
-type Filter = "all" | "below" | "ok";
+const LIVE_TABLES = ["spare_parts", "requests"] as const;
 
 /** The 22 spare parts. Opening one shows the requests that hold it or wait for it. */
-export function StockList({ initial }: { initial: PartRow[] }) {
+export function StockList({
+  roleId,
+  initialParts,
+  initialRequests,
+}: {
+  roleId: RoleId;
+  initialParts: PartRow[];
+  initialRequests: PartRequest[];
+}) {
   // Starts with what the server loaded, then follows changes made on other phones.
-  const [parts, setParts] = useState(initial);
+  const [parts, setParts] = useState(initialParts);
+  const [requests, setRequests] = useState(initialRequests);
   useLive("stock", LIVE_TABLES, async () => {
-    const latest = await listParts();
-    if (latest.ok) setParts(latest.data);
+    const [latestParts, latestRequests] = await Promise.all([listParts(), listPartRequests()]);
+    if (latestParts.ok) setParts(latestParts.data);
+    if (latestRequests.ok) setRequests(latestRequests.data);
   });
 
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<StockFilter>("all");
+  // Kept when a part is opened and the person comes back.
+  const [query, setQuery] = useStoredText(`wf-stock-search-${roleId}`);
 
-  // Below minimum: fewer in store than the minimum stock. OK: everything else.
-  const counts = useMemo(() => {
-    const below = parts.filter(isBelowMinimum).length;
-    return { all: parts.length, below, ok: parts.length - below };
-  }, [parts]);
-  const visible = parts.filter(
-    (part) => filter === "all" || (filter === "below") === isBelowMinimum(part),
+  const terms = useMemo(() => searchTerms(query), [query]);
+  const searching = terms.length > 0;
+
+  const index = useMemo(() => buildStockIndex(parts, requests), [parts, requests]);
+  const counts = useMemo(
+    () => ({
+      all: parts.length,
+      below: parts.filter((part) => matchesStockFilter(part, "below")).length,
+      reserved: parts.filter((part) => matchesStockFilter(part, "reserved")).length,
+      order: parts.filter((part) => matchesStockFilter(part, "order")).length,
+    }),
+    [parts],
   );
+
+  const visible = useMemo(() => {
+    const found = index.filter(
+      (entry) => matchesStockFilter(entry.item, filter) && (!searching || matchesSearch(entry, terms)),
+    );
+    // Someone who types a part code wants that part first.
+    return searching
+      ? [...found].sort(
+          (a, b) =>
+            Number(isExactPartCode(b.item.part_no, terms)) - Number(isExactPartCode(a.item.part_no, terms)),
+        )
+      : found;
+  }, [index, filter, searching, terms]);
 
   return (
     <>
+      <SearchBox value={query} onChange={setQuery} placeholder="Search part, request or equipment" />
+
       <Segments
         label="Show"
         value={filter}
@@ -42,23 +84,29 @@ export function StockList({ initial }: { initial: PartRow[] }) {
         options={[
           { value: "all", label: "All", count: counts.all },
           { value: "below", label: "Below minimum", count: counts.below },
-          { value: "ok", label: "OK", count: counts.ok },
+          { value: "reserved", label: "Reserved", count: counts.reserved },
+          { value: "order", label: "On order", count: counts.order },
         ]}
       />
 
       <p aria-live="polite" className="text-sm text-muted">
-        {filter === "all" ? `${parts.length} parts` : `${visible.length} of ${parts.length} parts`}
+        {filter === "all" && !searching ? `${parts.length} parts` : `${visible.length} of ${parts.length} parts`}
+        {searching ? ` for “${query.trim()}”` : ""}
       </p>
 
       {visible.length === 0 ? (
         <p className="rounded-2xl border border-line bg-card p-4 text-base text-muted">
-          {filter === "below" ? "No part is below its minimum stock." : "No parts to show."}
+          {searching
+            ? "Nothing found. Try a part code, a part name, a request number or a tag."
+            : filter === "below"
+              ? "No part is below its minimum stock."
+              : "No parts match this filter."}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {visible.map((part) => (
-            <li key={part.part_no}>
-              <PartCard part={part} />
+          {visible.map((entry) => (
+            <li key={entry.item.part_no}>
+              <PartCard part={entry.item} hint={searching ? requestHint(entry, terms) : null} />
             </li>
           ))}
         </ul>
@@ -69,51 +117,18 @@ export function StockList({ initial }: { initial: PartRow[] }) {
   );
 }
 
-/** A few choices side by side, each with its count. The selected one is navy. */
-function Segments<T extends string>({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: T;
-  onChange: (value: T) => void;
-  options: { value: T; label: string; count: number }[];
-}) {
-  const labelId = useId();
-  return (
-    <div role="radiogroup" aria-labelledby={labelId}>
-      <p id={labelId} className="sr-only">
-        {label}
-      </p>
-      <div className="grid grid-cols-3 gap-2">
-        {options.map((option) => {
-          const selected = option.value === value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onChange(option.value)}
-              className={`flex min-h-14 flex-col items-center justify-center rounded-xl border px-1 py-2 text-center transition-colors ${
-                selected ? "border-navy bg-navy text-white" : "border-line bg-card text-ink"
-              }`}
-            >
-              <span className="text-sm leading-tight">{option.label}</span>
-              <span className={`mt-0.5 text-base font-medium tabular-nums ${selected ? "text-white" : "text-navy"}`}>
-                {option.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+/** When a part was found through its requests, say which ones, so the match is clear. */
+function requestHint(entry: StockEntry, terms: string[]): string | null {
+  const matched = entry.related.filter((request) =>
+    [request.request_no, request.tag_no, request.unit, request.equipment].some((text) => matchesAnyTerm(text, terms)),
   );
+  if (matched.length === 0) return null;
+  const shown = matched.slice(0, 3).map((request) => `${request.request_no} · ${request.tag_no}`);
+  const more = matched.length - shown.length;
+  return `Requests ${shown.join(", ")}${more > 0 ? ` +${more} more` : ""}`;
 }
 
-function PartCard({ part }: { part: PartRow }) {
+function PartCard({ part, hint }: { part: PartRow; hint: string | null }) {
   return (
     <Link
       href={`/stock/${part.part_no}`}
@@ -137,6 +152,7 @@ function PartCard({ part }: { part: PartRow }) {
       {part.on_order > 0 ? (
         <p className="mt-3 text-sm text-muted">{part.on_order} on order from supplier</p>
       ) : null}
+      {hint ? <p className="mt-2 text-sm text-muted">{hint}</p> : null}
     </Link>
   );
 }

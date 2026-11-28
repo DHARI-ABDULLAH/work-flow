@@ -1,0 +1,219 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { CoverChip, PriorityChip, RunningStatus } from "@/components/Chips";
+import { SearchBox } from "@/components/SearchBox";
+import { Segments } from "@/components/Segments";
+import {
+  coverSentence,
+  groupEquipment,
+  unitHints,
+  type CoverFilter,
+  type EquipmentGroup,
+} from "@/lib/equipment";
+import { sentenceCase } from "@/lib/format";
+import { useLive } from "@/lib/live";
+import { listEquipment, listRequests } from "@/lib/requests";
+import type { RoleId } from "@/lib/roles";
+import { indexItem, matchesSearch, searchTerms } from "@/lib/search";
+import { useStoredText } from "@/lib/stored-text";
+import type { EquipmentRow } from "@/lib/types";
+import type { WorkItem } from "@/lib/work";
+
+const LIVE_TABLES = ["equipment", "requests"] as const;
+
+/** The ten equipment with their three units, the running status of each, and the standby cover. */
+export function EquipmentList({
+  roleId,
+  initialEquipment,
+  initialRequests,
+}: {
+  roleId: RoleId;
+  initialEquipment: EquipmentRow[];
+  initialRequests: WorkItem[];
+}) {
+  // Starts with what the server loaded, then follows changes made on other phones.
+  const [equipment, setEquipment] = useState(initialEquipment);
+  const [requests, setRequests] = useState(initialRequests);
+  useLive("equipment", LIVE_TABLES, async () => {
+    const [latestEquipment, latestRequests] = await Promise.all([listEquipment(), listRequests(roleId)]);
+    if (latestEquipment.ok) setEquipment(latestEquipment.data);
+    if (latestRequests.ok) setRequests(latestRequests.data);
+  });
+
+  const [filter, setFilter] = useState<CoverFilter>("all");
+  // Kept when a unit is opened and the person comes back.
+  const [query, setQuery] = useStoredText(`wf-equipment-search-${roleId}`);
+
+  const terms = useMemo(() => searchTerms(query), [query]);
+  const searching = terms.length > 0;
+
+  const groups = useMemo(() => groupEquipment(equipment), [equipment]);
+  const requestsOf = useMemo(() => {
+    const map = new Map<string, WorkItem[]>();
+    for (const request of requests) map.set(request.equipment, [...(map.get(request.equipment) ?? []), request]);
+    return map;
+  }, [requests]);
+
+  // The search finds an equipment by its name, its units, its accessory tags
+  // and the number of any request on it.
+  const index = useMemo(
+    () =>
+      groups.map((group) =>
+        indexItem(group, [
+          group.name,
+          ...group.units.flatMap((unit) => [
+            unit.tag_no,
+            ...unit.accessories.flatMap((accessory) => [accessory.tag_no, accessory.description]),
+          ]),
+          ...(requestsOf.get(group.name) ?? []).map((request) => request.request_no),
+        ]),
+      ),
+    [groups, requestsOf],
+  );
+
+  const counts = useMemo(
+    () => ({
+      all: groups.length,
+      NONE: groups.filter((group) => group.cover === "NONE").length,
+      SPARE_DOWN: groups.filter((group) => group.cover === "SPARE_DOWN").length,
+      FULL: groups.filter((group) => group.cover === "FULL").length,
+    }),
+    [groups],
+  );
+
+  const visible = useMemo(
+    () =>
+      index
+        .filter(
+          (entry) =>
+            (filter === "all" || entry.item.cover === filter) && (!searching || matchesSearch(entry, terms)),
+        )
+        .map((entry) => entry.item),
+    [index, filter, searching, terms],
+  );
+
+  return (
+    <>
+      <SearchBox value={query} onChange={setQuery} placeholder="Search equipment, unit or tag" />
+
+      <Segments
+        label="Show"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "all", label: "All", count: counts.all },
+          { value: "NONE", label: "No standby", count: counts.NONE },
+          { value: "SPARE_DOWN", label: "Spare unit down", count: counts.SPARE_DOWN },
+          { value: "FULL", label: "Full cover", count: counts.FULL },
+        ]}
+      />
+
+      <p aria-live="polite" className="text-sm text-muted">
+        {filter === "all" && !searching
+          ? `${groups.length} equipment`
+          : `${visible.length} of ${groups.length} equipment`}
+        {searching ? ` for “${query.trim()}”` : ""}
+      </p>
+
+      {visible.length === 0 ? (
+        <p className="rounded-2xl border border-line bg-card p-4 text-base text-muted">
+          {searching
+            ? "Nothing found. Try an equipment name, a unit, a tag or a request number."
+            : "No equipment matches this filter."}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {visible.map((group) => {
+            const found = searching
+              ? unitHints(group, requestsOf.get(group.name) ?? [], terms)
+              : { hints: [], more: 0 };
+            return (
+              <li key={group.name}>
+                <EquipmentCard group={group} hints={found.hints} more={found.more} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function EquipmentCard({
+  group,
+  hints,
+  more,
+}: {
+  group: EquipmentGroup;
+  hints: { key: string; label: string; detail: string; unit: string }[];
+  more: number;
+}) {
+  return (
+    <section className="rounded-2xl border border-line bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-medium text-navy">{sentenceCase(group.name)}</h2>
+          <p className="text-sm text-muted">
+            {group.unitsLeft} of {group.units.length} units available
+          </p>
+        </div>
+        <CoverChip cover={group.cover} />
+      </div>
+
+      <ul className="mt-3 divide-y divide-line">
+        {group.units.map((unit) => (
+          <li key={unit.tag_no}>
+            <Link
+              href={`/equipment/${unit.tag_no}`}
+              className="flex min-h-12 items-center justify-between gap-3 py-2 transition-colors active:bg-page"
+            >
+              <span className="text-base text-ink">{unit.tag_no}</span>
+              <span className="flex items-center gap-2">
+                <RunningStatus status={unit.running_status} />
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  className="size-4 text-muted"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M7.5 4.5 13 10l-5.5 5.5" />
+                </svg>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-3 flex items-start gap-2">
+        {group.priority ? <PriorityChip priority={group.priority} /> : null}
+        <p className="text-sm text-muted">{coverSentence(group)}</p>
+      </div>
+
+      {hints.length > 0 ? (
+        <div className="mt-3 border-t border-line pt-3">
+          <p className="text-xs text-muted">Found on</p>
+          <ul>
+            {hints.map((hint) => (
+              <li key={hint.key}>
+                <Link
+                  href={`/equipment/${hint.unit}`}
+                  className="flex min-h-11 flex-col justify-center py-1 transition-colors active:bg-page"
+                >
+                  <span className="text-base font-medium text-navy">{hint.label}</span>
+                  <span className="text-sm text-muted">{hint.detail}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {more > 0 ? <p className="text-sm text-muted">+{more} more</p> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}

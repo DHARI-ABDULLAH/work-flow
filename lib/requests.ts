@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleId } from "./roles";
 import { errorDetail, explainQueryError, getSupabase } from "./supabase";
+import type { HistoryItem } from "./equipment";
 import type { PartRequest } from "./stock";
 import type { EquipmentRow, EventRow, PartRow, RequestRow, Result } from "./types";
 import type { WorkItem } from "./work";
@@ -91,7 +92,23 @@ export function listEquipment(): Promise<Result<EquipmentRow[]>> {
   return read<EquipmentRow[]>("equipment", (client) =>
     client
       .from("equipment")
-      .select("tag_no, description, main_equipment, equipment, unit, running_status")
+      .select(
+        "tag_no, description, main_equipment, equipment, unit, running_status, service_every_months, last_service, next_service",
+      )
       .order("tag_no", { ascending: true }),
+  );
+}
+
+const HISTORY_COLUMNS = `${WORK_COLUMNS}, request_date, work_type`;
+
+/** Every request on one unit and on its accessories, newest first. */
+export function listUnitRequests(unit: string): Promise<Result<HistoryItem[]>> {
+  return read<HistoryItem[]>(`requests of ${unit}`, (client) =>
+    client
+      .from("requests_with_priority")
+      .select(HISTORY_COLUMNS)
+      .eq("unit", unit)
+      .order("request_date", { ascending: false })
+      .order("request_no", { ascending: false }),
   );
 }

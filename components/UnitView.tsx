@@ -1,0 +1,154 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Card, Notice } from "@/components/Card";
+import { CoverChip, PriorityChip, RunningStatus, StatusChip } from "@/components/Chips";
+import { coverSentence, groupEquipment, repeatFaults, type HistoryItem } from "@/lib/equipment";
+import { formatDate, requestNumber, sentenceCase } from "@/lib/format";
+import { useLive } from "@/lib/live";
+import { listEquipment, listUnitRequests } from "@/lib/requests";
+import type { EquipmentRow } from "@/lib/types";
+
+type Data = { equipment: EquipmentRow[]; history: HistoryItem[] };
+
+const LIVE_TABLES = ["equipment", "requests"] as const;
+
+/** One unit: its status and cover, service dates, repeat faults and the history of its requests. */
+export function UnitView({ unitTag, initial }: { unitTag: string; initial: Data }) {
+  // Starts with what the server loaded, then follows changes made on other phones.
+  const [data, setData] = useState(initial);
+  useLive(`unit-${unitTag}`, LIVE_TABLES, async () => {
+    const [equipment, history] = await Promise.all([listEquipment(), listUnitRequests(unitTag)]);
+    setData((current) => ({
+      equipment: equipment.ok ? equipment.data : current.equipment,
+      history: history.ok ? history.data : current.history,
+    }));
+  });
+
+  const groups = useMemo(() => groupEquipment(data.equipment), [data.equipment]);
+  // Newest first.
+  const history = useMemo(
+    () =>
+      [...data.history].sort(
+        (a, b) =>
+          b.request_date.localeCompare(a.request_date) || requestNumber(b.request_no) - requestNumber(a.request_no),
+      ),
+    [data.history],
+  );
+  const repeats = useMemo(() => repeatFaults(history), [history]);
+
+  const group = groups.find((candidate) => candidate.units.some((unit) => unit.tag_no === unitTag));
+  const unit = group?.units.find((candidate) => candidate.tag_no === unitTag);
+  if (!group || !unit) return <Notice title={`Unit ${unitTag} was not found.`} />;
+
+  return (
+    <>
+      <Card>
+        <p className="text-base font-medium text-navy">{unit.tag_no}</p>
+        <h1 className="mt-1 text-xl leading-snug font-medium text-ink">{sentenceCase(group.name)}</h1>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <RunningStatus status={unit.running_status} />
+          <CoverChip cover={group.cover} />
+        </div>
+        <div className="mt-3 flex items-start gap-2">
+          {group.priority && unit.running_status === "OUT OF SERVICE" ? (
+            <PriorityChip priority={group.priority} />
+          ) : null}
+          <p className="text-sm text-muted">{coverSentence(group)}</p>
+        </div>
+        <p className="mt-2 text-sm text-muted">
+          {group.unitsLeft} of {group.units.length} units available · {unit.accessories.length} accessories
+        </p>
+      </Card>
+
+      <Card label="Service">
+        <dl className="mt-1 divide-y divide-line">
+          <Row label="Last service" value={unit.last_service ? formatDate(unit.last_service) : "Not recorded"} />
+          <Row label="Next service" value={unit.next_service ? formatDate(unit.next_service) : "Not planned"} />
+          <Row
+            label="Service every"
+            value={unit.service_every_months ? `${unit.service_every_months} months` : "Not set"}
+          />
+        </dl>
+      </Card>
+
+      <Card label={`Repeat faults (${repeats.length})`}>
+        {repeats.length === 0 ? (
+          <p className="mt-1 text-base text-muted">No repeat faults on this unit.</p>
+        ) : (
+          <>
+            <p className="mt-1 text-sm text-muted">The same fault on the same tag, more than once.</p>
+            <ul className="mt-2 divide-y divide-line">
+              {repeats.map((fault) => (
+                <li key={`${fault.tag}-${fault.description}`} className="py-3">
+                  <p className="text-base text-ink">{sentenceCase(fault.description)}</p>
+                  <p className="text-sm text-muted">
+                    {fault.tag} · {fault.requests.length} times
+                  </p>
+                  <p className="mt-1 text-sm text-muted">
+                    Days between repeats: {fault.gaps.join(", ")} (average {fault.average})
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {fault.requests.map((request) => (
+                      <Link
+                        key={request.request_no}
+                        href={`/requests/${request.request_no}`}
+                        className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm text-navy transition-colors active:bg-page"
+                      >
+                        {request.request_no}
+                      </Link>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Card>
+
+      <Card label={`History (${history.length})`}>
+        {history.length === 0 ? (
+          <p className="mt-1 text-base text-muted">No requests on this unit.</p>
+        ) : (
+          <>
+            <p className="mt-1 text-sm text-muted">
+              Every request on {unit.tag_no} and its accessories, newest first.
+            </p>
+            <ul className="mt-2 divide-y divide-line">
+              {history.map((request) => (
+                <li key={request.request_no}>
+                  <Link
+                    href={`/requests/${request.request_no}`}
+                    className="flex min-h-14 flex-col justify-center gap-1 py-3 transition-colors active:bg-page"
+                  >
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="text-base font-medium text-navy">{request.request_no}</span>
+                      <span className="flex items-center gap-2">
+                        <StatusChip status={request.status} />
+                        <PriorityChip priority={request.priority} />
+                      </span>
+                    </span>
+                    <span className="text-base text-ink">{sentenceCase(request.work_description)}</span>
+                    <span className="text-sm text-muted">
+                      {request.tag_no} · {formatDate(request.request_date)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="text-right text-base text-ink">{value}</dd>
+    </div>
+  );
+}

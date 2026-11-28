@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { Notice, Skeleton } from "@/components/Card";
 import { StockList } from "@/components/StockList";
-import { listParts } from "@/lib/requests";
+import { listPartRequests, listParts } from "@/lib/requests";
 import { getRole } from "@/lib/session";
 
 export default function StockPage() {
@@ -28,7 +28,7 @@ async function Stock() {
     );
   }
 
-  const parts = await listParts();
+  const [parts, requests] = await Promise.all([listParts(), listPartRequests()]);
   if (!parts.ok) return <Notice title={parts.title} detail={parts.detail} />;
 
   return (
@@ -38,7 +38,11 @@ async function Stock() {
           ? "View only. The Store Keeper reserves and sends parts from each request."
           : "Stock is reserved from a request, never directly."}
       </p>
-      <StockList initial={parts.data} />
+      <StockList
+        roleId={role.id}
+        initialParts={parts.data}
+        initialRequests={requests.ok ? requests.data : []}
+      />
     </>
   );
 }

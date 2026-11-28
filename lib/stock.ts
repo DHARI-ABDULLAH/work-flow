@@ -1,4 +1,5 @@
 import { sentenceCase, splitPart } from "./format";
+import { indexItem, type Indexed } from "./search";
 import type { PartRow, PartStatus } from "./types";
 import { isOpen, type WorkItem } from "./work";
 
@@ -45,4 +46,39 @@ export function usedOn(value: string | null | undefined): string {
     .map((name) => name.trim())
     .filter(Boolean);
   return sentenceCase(names.join(", "));
+}
+
+export type StockFilter = "all" | "below" | "reserved" | "order";
+
+export function matchesStockFilter(part: PartRow, filter: StockFilter): boolean {
+  switch (filter) {
+    case "below":
+      return isBelowMinimum(part);
+    case "reserved":
+      return part.reserved > 0;
+    case "order":
+      return part.on_order > 0;
+    default:
+      return true;
+  }
+}
+
+/** A part to search, with the open requests that hold it or wait for it. */
+export type StockEntry = Indexed<PartRow> & { related: PartRequest[] };
+
+/**
+ * The search finds a part by its code and name, and also by the request number,
+ * equipment, unit or tag of the requests that reserve it or wait for it.
+ */
+export function buildStockIndex(parts: PartRow[], requests: PartRequest[]): StockEntry[] {
+  return parts.map((part) => {
+    const { reserved, waiting } = requestsForPart(part.part_no, requests);
+    const related = [...reserved, ...waiting];
+    const entry = indexItem(part, [
+      part.part_no,
+      part.part_name,
+      ...related.flatMap((request) => [request.request_no, request.tag_no, request.unit, request.equipment]),
+    ]);
+    return { ...entry, related };
+  });
 }

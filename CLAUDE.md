@@ -159,7 +159,7 @@ Action By STORE, priority HIGH.
 | My work       | Count tiles (tap to filter), search box, request cards, filter by status and priority | yes | yes | yes |
 | New request   | Tag, what was seen, work type, equipment stopped                     | yes      | no       | no      |
 | Request page  | Status, priority, next step, part status, history, one action button | yes      | yes      | with part only |
-| Equipment     | Units with running status, tag history, repeat faults                | yes      | yes      | no      |
+| Equipment     | Units with running status, standby cover, priority, search and filter; open a unit for its history, repeat faults and service dates | yes | yes | no |
 | Stock         | In store, reserved, available, on order, minimum; open a part to see the requests holding it and waiting for it | no | view only | yes |
 | AI advisor    | Recommendations for this role                                        | yes      | yes      | yes     |
 

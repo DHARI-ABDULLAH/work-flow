@@ -70,6 +70,10 @@ export type EquipmentRow = {
   equipment: string;
   unit: string;
   running_status: "RUNNING" | "STANDBY" | "OUT OF SERVICE" | null;
+  /** Service dates are kept on the main units only. */
+  service_every_months: number | null;
+  last_service: string | null;
+  next_service: string | null;
 };
 
 export type EventRow = {

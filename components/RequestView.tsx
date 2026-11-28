@@ -87,7 +87,7 @@ export function RequestView({
           stockHref={roleId !== "operator" && partNo ? `/stock/${partNo}` : undefined}
         />
       ) : null}
-      <Details request={r} />
+      <Details request={r} historyHref={roleId !== "store_keeper" ? `/equipment/${r.unit}` : undefined} />
       <History events={data.events} />
     </>
   );
@@ -348,7 +348,7 @@ function SparePart({
   );
 }
 
-function Details({ request: r }: { request: RequestRow }) {
+function Details({ request: r, historyHref }: { request: RequestRow; historyHref?: string }) {
   const rows: [string, string][] = [
     ["Equipment", sentenceCase(r.equipment)],
     ["Unit", r.unit],
@@ -372,6 +372,14 @@ function Details({ request: r }: { request: RequestRow }) {
           </div>
         ))}
       </dl>
+      {historyHref ? (
+        <Link
+          href={historyHref}
+          className="mt-2 -mb-2 flex min-h-11 items-center text-sm text-muted underline underline-offset-4 transition-colors active:text-navy"
+        >
+          View history of {r.unit}
+        </Link>
+      ) : null}
     </Card>
   );
 }

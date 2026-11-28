@@ -12,7 +12,7 @@ export type NavItem = {
 
 const MY_WORK: NavItem = { href: "/work", label: "My work", icon: "work", ready: true };
 const NEW_REQUEST: NavItem = { href: "/new", label: "New", icon: "new", ready: true };
-const EQUIPMENT: NavItem = { href: "/equipment", label: "Equipment", icon: "equipment", ready: false };
+const EQUIPMENT: NavItem = { href: "/equipment", label: "Equipment", icon: "equipment", ready: true };
 const STOCK: NavItem = { href: "/stock", label: "Stock", icon: "stock", ready: true };
 const ADVISOR: NavItem = { href: "/advisor", label: "Advisor", icon: "advisor", ready: false };
 
