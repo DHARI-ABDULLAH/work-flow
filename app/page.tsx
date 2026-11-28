@@ -21,8 +21,9 @@ export default function SignInPage() {
           className="mx-auto h-auto w-[180px]"
         />
 
-        <p className="mt-8 text-center text-base text-muted">
-          Maintenance requests, spare parts and equipment in one place
+        <p className="mt-6 text-center text-[22px] leading-tight font-semibold text-navy">Work Flow</p>
+        <p className="mx-auto mt-2 max-w-sm text-center text-sm text-balance text-muted">
+          One place for requests, spare parts and equipment
         </p>
 
         <h1 className="mt-10 text-2xl font-medium text-navy">Sign in</h1>
