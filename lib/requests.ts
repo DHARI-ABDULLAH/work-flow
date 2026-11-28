@@ -1,11 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleId } from "./roles";
 import { errorDetail, explainQueryError, getSupabase } from "./supabase";
-import type { EventRow, RequestRow, Result } from "./types";
+import type { EventRow, PartRow, RequestRow, Result } from "./types";
 import type { WorkItem } from "./work";
 
 const WORK_COLUMNS =
-  "request_no, work_description, unit, tag_no, status, action_by, equipment_stopped, spare_part, part_status, remarks, priority, last_update, done_date";
+  "request_no, work_description, unit, tag_no, status, action_by, equipment_stopped, spare_part, part_status, remarks, priority, step, last_update, done_date";
 
 /** Runs a read and turns any failure into a message. Never throws. */
 async function read<T>(
@@ -55,5 +55,15 @@ export function listEvents(requestNo: string): Promise<Result<EventRow[]>> {
       .eq("request_no", requestNo)
       .order("at", { ascending: true })
       .order("id", { ascending: true }),
+  );
+}
+
+/** The stock list: in store, reserved, available, on order, minimum. */
+export function listParts(): Promise<Result<PartRow[]>> {
+  return read<PartRow[]>("spare parts", (client) =>
+    client
+      .from("spare_parts")
+      .select("part_no, part_name, used_on, in_store, reserved, available, on_order, minimum_stock")
+      .order("part_no", { ascending: true }),
   );
 }

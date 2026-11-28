@@ -6,6 +6,7 @@
 -- This file can be run again at any time. It DROPS and recreates the Work Flow
 -- tables, so run supabase/seed.sql after it to put the demo data back.
 
+drop function if exists public.perform_action(text, text, text, text, date, text);
 drop view if exists public.requests_with_priority;
 drop table if exists public.ai_answers cascade;
 drop table if exists public.events cascade;
@@ -121,6 +122,45 @@ create table public.ai_answers (
 create index ai_answers_lookup_idx on public.ai_answers (role, tag_no, created_at desc);
 
 -- ---------------------------------------------------------------------------
+-- The step a request has reached. One place decides it: the app reads it to
+-- show the right action button, and perform_action() checks it before acting.
+-- ---------------------------------------------------------------------------
+create function public.request_step(r public.requests)
+returns text
+language sql
+immutable
+as $$
+  select case
+    when r.status = 'Done'      then 'done'
+    when r.status = 'Cancelled' then 'cancelled'
+    when r.status = 'Waiting Spare Part' then
+      case r.part_status
+        when 'STORE CHECKING'        then 'part_requested'
+        when 'NOT IN STOCK'          then 'not_in_stock'
+        when 'ORDERED FROM SUPPLIER' then 'ordered'
+        when 'READY AT STORE'        then 'ready_at_store'
+        when 'ON THE WAY'            then 'sent'
+        else 'unknown'
+      end
+    when r.status = 'In Progress' then
+      case
+        when r.action_by = 'OPERATIONS'           then 'repair_complete'
+        when r.remarks = 'REPAIR IN PROGRESS'     then 'repairing'
+        when r.part_status = 'RECEIVED AT SITE'   then 'received_at_site'
+        else 'unknown'
+      end
+    when r.status = 'Pending' then
+      case r.remarks
+        when 'NEW REQUEST - WAITING MAINTENANCE'            then 'new'
+        when 'RECEIVED BY MAINTENANCE - INSPECTION PENDING' then 'accepted'
+        when 'INSPECTED - JOB SCHEDULED WITH MAINTENANCE'   then 'inspected'
+        else 'unknown'
+      end
+    else 'unknown'
+  end
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Priority is always calculated, never typed.
 --   units_left = units of that equipment that are RUNNING or STANDBY
 -- ---------------------------------------------------------------------------
@@ -136,7 +176,8 @@ select
     when r.equipment_stopped = 'YES'      then 'HIGH'
     when r.work_type = 'CORRECTIVE'       then 'MEDIUM'
     else 'LOW'
-  end as priority
+  end as priority,
+  public.request_step(r) as step
 from public.requests r
 left join (
   select equipment,
@@ -147,11 +188,256 @@ left join (
 ) u on u.equipment = r.equipment;
 
 -- ---------------------------------------------------------------------------
+-- perform_action: the only way a request, the stock or a unit's running
+-- status changes. Every action button calls it. It checks that the role owns
+-- the action and that the request is at the right step, applies the stock
+-- effects, and writes one event row.
+--
+--   Engineer      accept, inspect (optionally requesting a spare part),
+--                 receive_part, start_repair, complete_repair
+--   Store Keeper  reserve, not_in_stock, order, delivery_received, send
+--   Operator      confirm, cancel (with a reason, before work has started)
+-- ---------------------------------------------------------------------------
+create function public.perform_action(
+  p_request_no    text,
+  p_role          text,
+  p_action        text,
+  p_note          text default null,
+  p_expected_date date default null,
+  p_part_no       text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r        public.requests%rowtype;
+  part     public.spare_parts%rowtype;
+  v_step   text;
+  v_owner  text;
+  v_event  text;
+  v_note   text;
+  v_since  timestamptz;
+  v_today  date := current_date;
+  v_moved  text;
+begin
+  v_owner := case p_action
+    when 'accept'            then 'Engineer'
+    when 'inspect'           then 'Engineer'
+    when 'receive_part'      then 'Engineer'
+    when 'start_repair'      then 'Engineer'
+    when 'complete_repair'   then 'Engineer'
+    when 'reserve'           then 'Store Keeper'
+    when 'not_in_stock'      then 'Store Keeper'
+    when 'order'             then 'Store Keeper'
+    when 'delivery_received' then 'Store Keeper'
+    when 'send'              then 'Store Keeper'
+    when 'confirm'           then 'Operator'
+    when 'cancel'            then 'Operator'
+  end;
+  if v_owner is null then
+    raise exception 'Unknown action.';
+  end if;
+  if p_role is distinct from v_owner then
+    raise exception 'Only the % can do this step.', v_owner;
+  end if;
+
+  select * into r from public.requests where request_no = p_request_no for update;
+  if not found then
+    raise exception 'Request % was not found.', p_request_no;
+  end if;
+  v_step  := public.request_step(r);
+  v_moved := format('Request %s has already moved to another step. Check the request again.', r.request_no);
+
+  if r.spare_part is not null then
+    select * into part from public.spare_parts
+      where part_no = split_part(r.spare_part, '  ', 1) for update;
+  end if;
+
+  case p_action
+
+  -- Engineer ----------------------------------------------------------------
+  when 'accept' then
+    if v_step <> 'new' then raise exception '%', v_moved; end if;
+    r.remarks := 'RECEIVED BY MAINTENANCE - INSPECTION PENDING';
+    v_event := 'accepted';
+
+  when 'inspect' then
+    if v_step <> 'accepted' then raise exception '%', v_moved; end if;
+    if coalesce(trim(p_part_no), '') = '' then
+      r.remarks := 'INSPECTED - JOB SCHEDULED WITH MAINTENANCE';
+      v_event := 'inspected';
+    else
+      select * into part from public.spare_parts where part_no = trim(p_part_no);
+      if not found then
+        raise exception 'Spare part % was not found.', p_part_no;
+      end if;
+      -- A part is requested, not reserved: only the Store reserves stock.
+      r.spare_part  := part.part_no || '  ' || part.part_name;
+      r.status      := 'Waiting Spare Part';
+      r.action_by   := 'STORE';
+      r.part_status := 'STORE CHECKING';
+      r.remarks     := 'PART REQUESTED - STORE CHECKING STOCK';
+      v_event := 'part requested';
+    end if;
+
+  when 'receive_part' then
+    if v_step <> 'sent' then raise exception '%', v_moved; end if;
+    r.status      := 'In Progress';
+    r.part_status := 'RECEIVED AT SITE';
+    r.remarks     := 'PART RECEIVED AT SITE - READY TO START';
+    v_event := 'part received at site';
+
+  when 'start_repair' then
+    if v_step not in ('inspected', 'received_at_site') then raise exception '%', v_moved; end if;
+    r.status  := 'In Progress';
+    r.remarks := 'REPAIR IN PROGRESS';
+    v_event := 'repair started';
+
+  when 'complete_repair' then
+    if v_step <> 'repairing' then raise exception '%', v_moved; end if;
+    r.action_by := 'OPERATIONS';
+    if r.spare_part is not null then
+      r.part_status := 'INSTALLED';
+    end if;
+    r.remarks := 'REPAIR COMPLETED - WAITING OPERATION CONFIRMATION';
+    v_event := 'repair completed';
+
+  -- Store Keeper ------------------------------------------------------------
+  when 'reserve' then
+    if v_step <> 'part_requested' then raise exception '%', v_moved; end if;
+    if part.part_no is null then
+      raise exception 'The spare part of % is not in the stock list.', r.request_no;
+    end if;
+    if part.available <= 0 then
+      raise exception '% has no available stock to reserve.', part.part_no;
+    end if;
+    update public.spare_parts set reserved = reserved + 1 where part_no = part.part_no;
+    r.part_status     := 'READY AT STORE';
+    r.part_wait_hours := coalesce(r.part_wait_hours, 0);
+    r.remarks         := 'PART READY AT STORE - WAITING DELIVERY';
+    v_event := 'reserved';
+
+  when 'not_in_stock' then
+    if v_step <> 'part_requested' then raise exception '%', v_moved; end if;
+    if part.available > 0 then
+      raise exception '% is available in the store. Reserve it instead.', part.part_no;
+    end if;
+    r.part_status := 'NOT IN STOCK';
+    r.remarks     := 'PART NOT IN STOCK - STORE TO ORDER';
+    v_event := 'not in stock';
+
+  when 'order' then
+    if v_step <> 'not_in_stock' then raise exception '%', v_moved; end if;
+    if p_expected_date is null then
+      raise exception 'Enter the expected date.';
+    end if;
+    if p_expected_date < v_today then
+      raise exception 'The expected date cannot be in the past.';
+    end if;
+    update public.spare_parts set on_order = on_order + 1 where part_no = part.part_no;
+    r.part_status   := 'ORDERED FROM SUPPLIER';
+    r.expected_date := p_expected_date;
+    r.remarks       := 'PART ORDERED FROM SUPPLIER - EXPECTED ' || to_char(p_expected_date, 'DD-Mon');
+    v_event := 'ordered from supplier';
+
+  when 'delivery_received' then
+    if v_step <> 'ordered' then raise exception '%', v_moved; end if;
+    -- The delivered part goes straight to the request it was ordered for.
+    update public.spare_parts
+       set in_store = in_store + 1,
+           reserved = reserved + 1,
+           on_order = greatest(on_order - 1, 0)
+     where part_no = part.part_no;
+    -- Hours the job waited because the part was not in stock.
+    select max(at) into v_since from public.events
+      where request_no = r.request_no and action = 'not in stock';
+    if v_since is not null then
+      r.part_wait_hours := round((extract(epoch from now() - v_since) / 3600)::numeric, 1);
+    end if;
+    r.part_status   := 'READY AT STORE';
+    r.expected_date := null;
+    r.remarks       := 'PART READY AT STORE - WAITING DELIVERY';
+    v_event := 'supplier delivery received';
+
+  when 'send' then
+    if v_step <> 'ready_at_store' then raise exception '%', v_moved; end if;
+    if part.part_no is null or part.in_store < 1 or part.reserved < 1 then
+      raise exception 'There is no reserved % in the store to send.', split_part(r.spare_part, '  ', 1);
+    end if;
+    update public.spare_parts
+       set in_store = in_store - 1,
+           reserved = reserved - 1
+     where part_no = part.part_no;
+    r.part_status := 'ON THE WAY';
+    r.action_by   := 'MAINTENANCE';
+    r.remarks     := 'PART ON THE WAY TO SITE';
+    v_event := 'sent';
+
+  -- Operator ----------------------------------------------------------------
+  when 'confirm' then
+    if v_step <> 'repair_complete' then raise exception '%', v_moved; end if;
+    r.status    := 'Done';
+    r.action_by := null;
+    r.done_date := v_today;
+    r.remarks   := 'WORK COMPLETED AND SYSTEM NORMAL';
+    v_event := 'confirmed back in service';
+
+  when 'cancel' then
+    if v_step not in ('new', 'accepted', 'inspected') then
+      raise exception 'Request % cannot be cancelled after work has started.', r.request_no;
+    end if;
+    if coalesce(trim(p_note), '') = '' then
+      raise exception 'Enter the reason for cancelling.';
+    end if;
+    r.status    := 'Cancelled';
+    r.action_by := null;
+    r.remarks   := 'REQUEST CANCELLED BY OPERATION';
+    v_event := 'cancelled';
+    v_note  := trim(p_note);
+
+  end case;
+
+  update public.requests
+     set status          = r.status,
+         action_by       = r.action_by,
+         spare_part      = r.spare_part,
+         part_status     = r.part_status,
+         part_wait_hours = r.part_wait_hours,
+         expected_date   = r.expected_date,
+         done_date       = r.done_date,
+         remarks         = r.remarks,
+         last_update     = v_today
+   where request_no = r.request_no;
+
+  -- The unit goes back to STANDBY when the request that stopped it is closed,
+  -- unless another open request still has the same unit stopped.
+  if p_action in ('confirm', 'cancel') and r.equipment_stopped = 'YES' then
+    if not exists (
+      select 1 from public.requests o
+       where o.unit = r.unit
+         and o.request_no <> r.request_no
+         and o.equipment_stopped = 'YES'
+         and o.status not in ('Done', 'Cancelled')
+    ) then
+      update public.equipment
+         set running_status = 'STANDBY'
+       where tag_no = r.unit and running_status = 'OUT OF SERVICE';
+    end if;
+  end if;
+
+  insert into public.events (request_no, role, action, note)
+  values (r.request_no, p_role, v_event, coalesce(v_note, r.remarks));
+end
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Row level security.
 -- The app signs in with role buttons (no passwords), so every visitor is the
--- "anon" database role. Phase 1 only reads: every table is readable and
--- nothing is writable from the browser. Each write (the action buttons) is
--- added in Phase 3 as a database function that checks the role and the step.
+-- "anon" database role. Every table is readable and nothing is writable
+-- directly. The only write path is perform_action() above, which checks the
+-- role and the step before it changes anything.
 -- ---------------------------------------------------------------------------
 alter table public.equipment   enable row level security;
 alter table public.spare_parts enable row level security;
@@ -177,6 +463,10 @@ revoke all on public.equipment, public.spare_parts, public.requests,
   from anon, authenticated;
 grant select on public.equipment, public.spare_parts, public.requests,
                 public.events, public.ai_answers, public.requests_with_priority
+  to anon, authenticated;
+
+revoke all on function public.perform_action(text, text, text, text, date, text) from public;
+grant execute on function public.perform_action(text, text, text, text, date, text)
   to anon, authenticated;
 
 -- ---------------------------------------------------------------------------

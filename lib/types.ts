@@ -10,6 +10,23 @@ export type PartStatus =
   | "RECEIVED AT SITE"
   | "INSTALLED";
 
+/** The step a request has reached, decided by request_step() in the database. */
+export type Step =
+  | "new"
+  | "accepted"
+  | "inspected"
+  | "part_requested"
+  | "not_in_stock"
+  | "ordered"
+  | "ready_at_store"
+  | "sent"
+  | "received_at_site"
+  | "repairing"
+  | "repair_complete"
+  | "done"
+  | "cancelled"
+  | "unknown";
+
 /** One row of the requests_with_priority view. Dates are yyyy-mm-dd. */
 export type RequestRow = {
   request_no: string;
@@ -32,6 +49,18 @@ export type RequestRow = {
   remarks: string;
   units_left: number;
   priority: Priority;
+  step: Step;
+};
+
+export type PartRow = {
+  part_no: string;
+  part_name: string;
+  used_on: string | null;
+  in_store: number;
+  reserved: number;
+  available: number;
+  on_order: number;
+  minimum_stock: number;
 };
 
 export type EventRow = {

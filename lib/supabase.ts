@@ -16,7 +16,8 @@ function isSecretKey(key: string): boolean {
   if (key.startsWith("sb_secret_")) return true;
   if (!key.startsWith("eyJ")) return false;
   try {
-    const payload = JSON.parse(Buffer.from(key.split(".")[1] ?? "", "base64url").toString());
+    const part = (key.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(part));
     return payload.role === "service_role";
   } catch {
     return false;
@@ -26,11 +27,20 @@ function isSecretKey(key: string): boolean {
 /**
  * Supabase client built from the public environment variables.
  *
+ * Works on the server and in the browser (both variables are public).
  * Never throws. When the variables are missing or wrong it returns the problem
  * in plain words, so a page can show it instead of crashing. The message names
  * the variable but never contains its value.
  */
 export function getSupabase(): SupabaseResult {
+  // In the browser one client is shared, so there is one realtime connection.
+  if (typeof window !== "undefined") return (browserResult ??= createSupabase());
+  return createSupabase();
+}
+
+let browserResult: SupabaseResult | undefined;
+
+function createSupabase(): SupabaseResult {
   const rawUrl = clean(process.env.NEXT_PUBLIC_SUPABASE_URL);
   const key = clean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
@@ -93,6 +103,9 @@ export function explainQueryError(error: QueryError | unknown): string {
   }
   if (code === "PGRST205" || code === "42P01" || text.includes("could not find the table")) {
     return "The Work Flow tables were not found. Run supabase/schema.sql, then supabase/seed.sql, in the Supabase SQL Editor.";
+  }
+  if (code === "42703" || code === "PGRST204" || /column .* does not exist/.test(text)) {
+    return "The database is from an earlier phase. Run supabase/schema.sql, then supabase/seed.sql, in the Supabase SQL Editor.";
   }
   if (code === "42501" || text.includes("permission denied")) {
     return "The database refused the read. Run supabase/schema.sql again, then supabase/seed.sql.";

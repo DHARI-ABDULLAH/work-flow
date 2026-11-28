@@ -229,9 +229,10 @@ ${insert(
    "part_status", "part_wait_hours", "expected_date", "last_update", "done_date", "remarks"],
   requests,
 )}
-  -- One "raised" event per existing request.
+  -- One "raised" event per existing request, at 00:00 UTC of its request date
+  -- (a date with no time of day, whatever time zone the database uses).
   insert into public.events (request_no, at, role, action, note)
-  select request_no, request_date::timestamptz, 'Operator', 'raised',
+  select request_no, request_date::timestamp at time zone 'UTC', 'Operator', 'raised',
          'NEW REQUEST - WAITING MAINTENANCE'
   from public.requests
   order by request_date, request_no;

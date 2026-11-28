@@ -19,6 +19,9 @@ Built with [Claude Code](https://claude.com/claude-code) and the Claude API.
 1. **Database.** In the Supabase dashboard open the SQL Editor and run, in this order:
    1. `supabase/schema.sql` (tables, row level security, realtime)
    2. `supabase/seed.sql` (demo data)
+
+   Run both again whenever `supabase/schema.sql` changes. This also puts the demo
+   data back to its starting state.
 2. **Environment variables.** Set these in Vercel (Project > Settings > Environment
    Variables) and, for local work, in `.env.local` (copy `.env.example`):
 

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PriorityChip, StatusChip } from "@/components/Chips";
 import { sentenceCase } from "@/lib/format";
+import { useLive } from "@/lib/live";
+import { listRequests } from "@/lib/requests";
 import type { RoleId } from "@/lib/roles";
 import {
   PRIORITIES,
@@ -18,8 +20,17 @@ import {
   type WorkItem,
 } from "@/lib/work";
 
-export function WorkList({ roleId, requests }: { roleId: RoleId; requests: WorkItem[] }) {
+const LIVE_TABLES = ["requests", "equipment"] as const;
+
+export function WorkList({ roleId, requests: initial }: { roleId: RoleId; requests: WorkItem[] }) {
   const tiles = TILES[roleId];
+  // Starts with what the server loaded, then follows changes made on other phones.
+  const [requests, setRequests] = useState(initial);
+  useLive(`work-${roleId}`, LIVE_TABLES, async () => {
+    const latest = await listRequests(roleId);
+    if (latest.ok) setRequests(latest.data);
+  });
+
   const [tileId, setTileId] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusFilter>("open");
   const [priority, setPriority] = useState<PriorityFilter>("all");

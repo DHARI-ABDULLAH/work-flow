@@ -35,6 +35,7 @@ export type WorkItem = Pick<
   | "part_status"
   | "remarks"
   | "priority"
+  | "step"
   | "last_update"
   | "done_date"
 >;
@@ -84,9 +85,7 @@ export const TILES: Record<RoleId, Tile[]> = {
     {
       id: "part-at-site",
       label: "Part at site, ready to start",
-      match: (r) =>
-        r.part_status === "RECEIVED AT SITE" &&
-        r.remarks === "PART RECEIVED AT SITE - READY TO START",
+      match: (r) => r.step === "received_at_site",
     },
   ],
   store_keeper: [
