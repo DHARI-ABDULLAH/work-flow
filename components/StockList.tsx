@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { BelowMinimumChip } from "@/components/Chips";
 import { sentenceCase } from "@/lib/format";
 import { useLive } from "@/lib/live";
@@ -10,6 +10,8 @@ import { isBelowMinimum } from "@/lib/stock";
 import type { PartRow } from "@/lib/types";
 
 const LIVE_TABLES = ["spare_parts"] as const;
+
+type Filter = "all" | "below" | "ok";
 
 /** The 22 spare parts. Opening one shows the requests that hold it or wait for it. */
 export function StockList({ initial }: { initial: PartRow[] }) {
@@ -20,24 +22,94 @@ export function StockList({ initial }: { initial: PartRow[] }) {
     if (latest.ok) setParts(latest.data);
   });
 
-  const below = parts.filter(isBelowMinimum).length;
+  const [filter, setFilter] = useState<Filter>("all");
+
+  // Below minimum: fewer in store than the minimum stock. OK: everything else.
+  const counts = useMemo(() => {
+    const below = parts.filter(isBelowMinimum).length;
+    return { all: parts.length, below, ok: parts.length - below };
+  }, [parts]);
+  const visible = parts.filter(
+    (part) => filter === "all" || (filter === "below") === isBelowMinimum(part),
+  );
 
   return (
     <>
+      <Segments
+        label="Show"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "all", label: "All", count: counts.all },
+          { value: "below", label: "Below minimum", count: counts.below },
+          { value: "ok", label: "OK", count: counts.ok },
+        ]}
+      />
+
       <p aria-live="polite" className="text-sm text-muted">
-        {parts.length} parts · {below} below minimum
+        {filter === "all" ? `${parts.length} parts` : `${visible.length} of ${parts.length} parts`}
       </p>
 
-      <ul className="flex flex-col gap-3">
-        {parts.map((part) => (
-          <li key={part.part_no}>
-            <PartCard part={part} />
-          </li>
-        ))}
-      </ul>
+      {visible.length === 0 ? (
+        <p className="rounded-2xl border border-line bg-card p-4 text-base text-muted">
+          {filter === "below" ? "No part is below its minimum stock." : "No parts to show."}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {visible.map((part) => (
+            <li key={part.part_no}>
+              <PartCard part={part} />
+            </li>
+          ))}
+        </ul>
+      )}
 
       <p className="text-sm text-muted">Below minimum means fewer in store than the minimum stock.</p>
     </>
+  );
+}
+
+/** A few choices side by side, each with its count. The selected one is navy. */
+function Segments<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string; count: number }[];
+}) {
+  const labelId = useId();
+  return (
+    <div role="radiogroup" aria-labelledby={labelId}>
+      <p id={labelId} className="sr-only">
+        {label}
+      </p>
+      <div className="grid grid-cols-3 gap-2">
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onChange(option.value)}
+              className={`flex min-h-14 flex-col items-center justify-center rounded-xl border px-1 py-2 text-center transition-colors ${
+                selected ? "border-navy bg-navy text-white" : "border-line bg-card text-ink"
+              }`}
+            >
+              <span className="text-sm leading-tight">{option.label}</span>
+              <span className={`mt-0.5 text-base font-medium tabular-nums ${selected ? "text-white" : "text-navy"}`}>
+                {option.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
