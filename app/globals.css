@@ -10,6 +10,28 @@
   --color-muted: #5b6875; /* secondary text */
   --color-line: #dde3ea; /* lines */
 
+  /* Status chips (background / text) */
+  --color-done-bg: #d5e8d4;
+  --color-done-fg: #2e7d32;
+  --color-pending-bg: #bdd7ee;
+  --color-pending-fg: #1f4e9a;
+  --color-progress-bg: #fce4b6;
+  --color-progress-fg: #9a4a0e;
+  --color-waiting-bg: #e4d7f5;
+  --color-waiting-fg: #6a3fa0;
+  --color-cancelled-bg: #f8cbd0;
+  --color-cancelled-fg: #a00000;
+
+  /* Priority chips (background / text) */
+  --color-critical-bg: #c00000;
+  --color-critical-fg: #ffffff;
+  --color-high-bg: #f8cbad;
+  --color-high-fg: #9c2b00;
+  --color-medium-bg: #fff2cc;
+  --color-medium-fg: #7f6000;
+  --color-low-bg: #e2efda;
+  --color-low-fg: #375623;
+
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
 }

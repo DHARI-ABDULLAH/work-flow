@@ -1,0 +1,59 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { RoleId } from "./roles";
+import { errorDetail, explainQueryError, getSupabase } from "./supabase";
+import type { EventRow, RequestRow, Result } from "./types";
+import type { WorkItem } from "./work";
+
+const WORK_COLUMNS =
+  "request_no, work_description, unit, tag_no, status, action_by, equipment_stopped, spare_part, part_status, remarks, priority, last_update, done_date";
+
+/** Runs a read and turns any failure into a message. Never throws. */
+async function read<T>(
+  what: string,
+  query: (client: SupabaseClient) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<Result<T>> {
+  const supabase = getSupabase();
+  if (!supabase.ok) return { ok: false, title: "Database not connected.", detail: supabase.problem };
+  try {
+    const { data, error } = await query(supabase.client);
+    if (error) {
+      console.error(`Work Flow: reading ${what} failed:`, errorDetail(error));
+      return { ok: false, title: explainQueryError(error), detail: errorDetail(error) };
+    }
+    return { ok: true, data: data as T };
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "Error";
+    console.error(`Work Flow: reading ${what} threw:`, name);
+    return { ok: false, title: explainQueryError(error), detail: name };
+  }
+}
+
+/**
+ * Requests for My work. Everyone can read every request, but a request with
+ * no spare part never appears in the Store Keeper's list.
+ */
+export function listRequests(roleId: RoleId): Promise<Result<WorkItem[]>> {
+  return read<WorkItem[]>("requests", (client) => {
+    const query = client.from("requests_with_priority").select(WORK_COLUMNS);
+    return roleId === "store_keeper" ? query.not("spare_part", "is", null) : query;
+  });
+}
+
+/** One request, or null when the number does not exist. */
+export function getRequest(requestNo: string): Promise<Result<RequestRow | null>> {
+  return read<RequestRow | null>(`request ${requestNo}`, (client) =>
+    client.from("requests_with_priority").select("*").eq("request_no", requestNo).maybeSingle(),
+  );
+}
+
+/** The history of one request, oldest first. */
+export function listEvents(requestNo: string): Promise<Result<EventRow[]>> {
+  return read<EventRow[]>(`events of ${requestNo}`, (client) =>
+    client
+      .from("events")
+      .select("id, request_no, at, role, action, note")
+      .eq("request_no", requestNo)
+      .order("at", { ascending: true })
+      .order("id", { ascending: true }),
+  );
+}

@@ -18,7 +18,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
     <>
       <AppHeader />
       <main className="flex flex-1 flex-col gap-4 px-4 pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <h1 className="text-2xl font-semibold text-navy">This page could not be loaded</h1>
+        <h1 className="text-2xl font-medium text-navy">This page could not be loaded</h1>
         <p role="alert" className="text-base text-ink">
           Something went wrong while loading this page. Your data has not been changed.
         </p>
@@ -26,7 +26,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
         <button
           type="button"
           onClick={() => retry()}
-          className="mt-2 min-h-12 w-full rounded-xl bg-teal px-4 text-base font-semibold text-white active:opacity-90"
+          className="mt-2 min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white active:opacity-90"
         >
           Try again
         </button>
