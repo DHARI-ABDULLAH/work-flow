@@ -1,0 +1,36 @@
+"use client"; // Error boundaries must be Client Components
+
+import { useEffect } from "react";
+import { AppHeader } from "@/components/AppHeader";
+
+/** Shown instead of a blank "server error" page when something unexpected fails. */
+export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
+  useEffect(() => {
+    console.error(error);
+  }, [error]);
+
+  const digest =
+    typeof error === "object" && error !== null && "digest" in error
+      ? String((error as { digest?: unknown }).digest ?? "")
+      : "";
+
+  return (
+    <>
+      <AppHeader />
+      <main className="flex flex-1 flex-col gap-4 px-4 pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <h1 className="text-2xl font-semibold text-navy">This page could not be loaded</h1>
+        <p role="alert" className="text-base text-ink">
+          Something went wrong while loading this page. Your data has not been changed.
+        </p>
+        {digest ? <p className="text-sm text-muted">Error reference: {digest}</p> : null}
+        <button
+          type="button"
+          onClick={() => retry()}
+          className="mt-2 min-h-12 w-full rounded-xl bg-teal px-4 text-base font-semibold text-white active:opacity-90"
+        >
+          Try again
+        </button>
+      </main>
+    </>
+  );
+}
