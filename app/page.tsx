@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { AppHeader } from "@/components/AppHeader";
 import { Chevron } from "@/components/Chevron";
 import { ResetDemo } from "@/components/ResetDemo";
@@ -9,10 +10,22 @@ export default function SignInPage() {
   return (
     <>
       <AppHeader />
-      <main className="flex flex-1 flex-col px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <p className="text-base text-muted">Maintenance requests, spare parts and equipment in one place</p>
+      <main className="flex flex-1 flex-col px-4 pt-10 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Image
+          src="/kgoc-logo.png"
+          alt="Kuwait Gulf Oil Company"
+          width={280}
+          height={84}
+          priority
+          unoptimized
+          className="mx-auto h-auto w-[180px]"
+        />
 
-        <h1 className="mt-8 text-2xl font-medium text-navy">Sign in</h1>
+        <p className="mt-8 text-center text-base text-muted">
+          Maintenance requests, spare parts and equipment in one place
+        </p>
+
+        <h1 className="mt-10 text-2xl font-medium text-navy">Sign in</h1>
         <p className="mt-1 text-base text-muted">Choose your role to continue.</p>
 
         <form action={signIn} className="mt-5 flex flex-col gap-3">
@@ -37,7 +50,7 @@ export default function SignInPage() {
 
         <div className="mt-auto pt-8">
           <ResetDemo />
-          <p className="text-center text-sm text-muted">Demo data. Not real plant data.</p>
+          <p className="text-center text-sm text-muted">Built for the KGOC AI Hackathon. Demo data, not real plant data.</p>
         </div>
       </main>
     </>
