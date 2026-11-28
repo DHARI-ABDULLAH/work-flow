@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { AdvicePanel } from "@/components/AdvicePanel";
 import { Card, Notice } from "@/components/Card";
-import { CoverChip, PriorityChip, RunningStatus, StatusChip } from "@/components/Chips";
+import { CoverChip, OverdueChip, PriorityChip, RunningStatus, StatusChip } from "@/components/Chips";
+import type { SavedAdvice } from "@/lib/advisor/types";
 import { coverSentence, groupEquipment, repeatFaults, type HistoryItem } from "@/lib/equipment";
-import { formatDate, requestNumber, sentenceCase } from "@/lib/format";
+import { formatDate, requestNumber, sentenceCase, todayInKuwait } from "@/lib/format";
 import { useLive } from "@/lib/live";
 import { listEquipment, listUnitRequests } from "@/lib/requests";
+import { serviceStatus } from "@/lib/service";
 import type { EquipmentRow } from "@/lib/types";
 
 type Data = { equipment: EquipmentRow[]; history: HistoryItem[] };
@@ -15,7 +18,16 @@ type Data = { equipment: EquipmentRow[]; history: HistoryItem[] };
 const LIVE_TABLES = ["equipment", "requests"] as const;
 
 /** One unit: its status and cover, service dates, repeat faults and the history of its requests. */
-export function UnitView({ unitTag, initial }: { unitTag: string; initial: Data }) {
+export function UnitView({
+  unitTag,
+  initial,
+  initialAdvice,
+}: {
+  unitTag: string;
+  initial: Data;
+  /** The newest saved AI answer for this role and unit, if there is one. */
+  initialAdvice: SavedAdvice | null;
+}) {
   // Starts with what the server loaded, then follows changes made on other phones.
   const [data, setData] = useState(initial);
   useLive(`unit-${unitTag}`, LIVE_TABLES, async () => {
@@ -42,6 +54,8 @@ export function UnitView({ unitTag, initial }: { unitTag: string; initial: Data 
   const unit = group?.units.find((candidate) => candidate.tag_no === unitTag);
   if (!group || !unit) return <Notice title={`Unit ${unitTag} was not found.`} />;
 
+  const service = serviceStatus(unit, todayInKuwait());
+
   return (
     <>
       <Card>
@@ -64,8 +78,20 @@ export function UnitView({ unitTag, initial }: { unitTag: string; initial: Data 
 
       <Card label="Service">
         <dl className="mt-1 divide-y divide-line">
-          <Row label="Last service" value={unit.last_service ? formatDate(unit.last_service) : "Not recorded"} />
-          <Row label="Next service" value={unit.next_service ? formatDate(unit.next_service) : "Not planned"} />
+          <Row
+            label="Last service"
+            value={service.last ? formatDate(service.last) : "No service in the last 12 months"}
+          />
+          <Row
+            label="Next service"
+            value={
+              <span className="flex flex-col items-end gap-1">
+                <span>{service.next ? formatDate(service.next) : service.dueNow ? "Due now" : "Not planned"}</span>
+                {service.overdueDays !== null ? <OverdueChip days={service.overdueDays} /> : null}
+                {service.dueNow ? <OverdueChip days={null} /> : null}
+              </span>
+            }
+          />
           <Row
             label="Service every"
             value={unit.service_every_months ? `${unit.service_every_months} months` : "Not set"}
@@ -107,6 +133,13 @@ export function UnitView({ unitTag, initial }: { unitTag: string; initial: Data 
         )}
       </Card>
 
+      <AdvicePanel
+        unit={unitTag}
+        initial={initialAdvice}
+        title="AI advice"
+        intro={`Advice for ${unitTag} only, from its history, service and parts.`}
+      />
+
       <Card label={`History (${history.length})`}>
         {history.length === 0 ? (
           <p className="mt-1 text-base text-muted">No requests on this unit.</p>
@@ -144,7 +177,7 @@ export function UnitView({ unitTag, initial }: { unitTag: string; initial: Data 
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-2.5">
       <dt className="text-sm text-muted">{label}</dt>

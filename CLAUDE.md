@@ -134,6 +134,9 @@ Source file: `data/Work_Flow_Requests.xlsx` (the owner adds it to the repo).
 
 - Follow the Schema sheet exactly for field names, types and allowed values.
 - Priority and Available are formulas in the sheet: calculate them in the app.
+- Next service is calculated as last service + service interval. The typed "Next
+  Service" column of the Equipment sheet is not used (it does not always follow that
+  rule). A unit with no last service has had no service in the 12 months of history.
 - Request numbers look like `R-405`. The next new number is one above the highest
   existing number. `R-042` is the live demo request and sits outside the sequence:
   ignore it when finding the highest number and never reuse it.
@@ -174,7 +177,11 @@ Principle: the code calculates the numbers, Claude explains and recommends, and 
 recommendation lists the request numbers it used. The AI recommends; the person decides.
 
 - One server route calls the Claude API. Look up the current model id in
-  https://docs.claude.com — do not guess it.
+  https://docs.claude.com — do not guess it. Looked up on 2026-11-28 in the Models
+  overview: Claude Opus 5.5, API id `claude-opus-5-5`. The optional `ANTHROPIC_MODEL`
+  variable can name another model without a new deploy.
+- The unit page has an Analyse button (Operator and Engineer) that gives advice about
+  that unit only. Advice is saved per role (and per unit) in `ai_answers`.
 - Send only the rows needed plus the calculated numbers. Ask for JSON back.
 - Save each answer in the database and show the saved answer first; a button refreshes it.
 - If data is not enough for a recommendation, the AI must say so instead of guessing.

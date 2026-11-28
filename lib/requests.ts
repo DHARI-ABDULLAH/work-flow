@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleId } from "./roles";
 import { errorDetail, explainQueryError, getSupabase } from "./supabase";
+import { ROLE_LABEL } from "./actions";
+import type { Advice, SavedAdvice } from "./advisor/types";
+import { readSavedAdvice } from "./advisor/validate";
 import type { HistoryItem } from "./equipment";
 import type { PartRequest } from "./stock";
 import type { EquipmentRow, EventRow, PartRow, RequestRow, Result } from "./types";
@@ -111,4 +114,22 @@ export function listUnitRequests(unit: string): Promise<Result<HistoryItem[]>> {
       .order("request_date", { ascending: false })
       .order("request_no", { ascending: false }),
   );
+}
+
+/**
+ * The newest saved AI answer for a role, and for one unit when `unit` is given
+ * (the role-level answer when it is null). Null when nothing is saved yet.
+ */
+export async function getSavedAdvice(roleId: RoleId, unit: string | null): Promise<Result<SavedAdvice | null>> {
+  const result = await read<{ id: number; created_at: string; answer: unknown }[]>("saved AI advice", (client) => {
+    const query = client.from("ai_answers").select("id, created_at, answer").eq("role", ROLE_LABEL[roleId]);
+    return (unit ? query.eq("tag_no", unit) : query.is("tag_no", null))
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1);
+  });
+  if (!result.ok) return result;
+  const row = result.data[0];
+  const answer: Advice | null = row ? readSavedAdvice(row.answer) : null;
+  return { ok: true, data: row && answer ? { id: row.id, created_at: row.created_at, answer } : null };
 }

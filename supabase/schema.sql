@@ -8,6 +8,7 @@
 
 drop function if exists public.perform_action(text, text, text, text, date, text);
 drop function if exists public.raise_request(text, text, text, text, text);
+drop function if exists public.save_ai_answer(text, text, jsonb);
 drop view if exists public.requests_with_priority;
 drop table if exists public.ai_answers cascade;
 drop table if exists public.events cascade;
@@ -527,11 +528,62 @@ end
 $$;
 
 -- ---------------------------------------------------------------------------
+-- save_ai_answer: the AI advisor keeps each answer here, for a role and, for
+-- the unit page, a unit (p_tag_no). The newest answer is shown first. Only the
+-- five newest answers of each role and unit are kept.
+-- ---------------------------------------------------------------------------
+create function public.save_ai_answer(
+  p_role   text,
+  p_tag_no text,
+  p_answer jsonb
+)
+returns bigint
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id bigint;
+begin
+  if p_role is null or p_role not in ('Operator', 'Engineer', 'Store Keeper') then
+    raise exception 'Unknown role.';
+  end if;
+  if p_tag_no is not null
+     and not exists (select 1 from public.equipment where tag_no = p_tag_no and tag_no = unit) then
+    raise exception 'Unknown unit.';
+  end if;
+  if jsonb_typeof(p_answer) is distinct from 'object'
+     or jsonb_typeof(p_answer -> 'recommendations') is distinct from 'array' then
+    raise exception 'The advice is not in the expected shape.';
+  end if;
+  if jsonb_array_length(p_answer -> 'recommendations') > 12 or pg_column_size(p_answer) > 40000 then
+    raise exception 'The advice is too long to save.';
+  end if;
+
+  insert into public.ai_answers (role, tag_no, answer)
+  values (p_role, p_tag_no, p_answer)
+  returning id into v_id;
+
+  delete from public.ai_answers a
+   where a.role = p_role
+     and a.tag_no is not distinct from p_tag_no
+     and a.id not in (
+       select k.id from public.ai_answers k
+        where k.role = p_role and k.tag_no is not distinct from p_tag_no
+        order by k.created_at desc, k.id desc
+        limit 5
+     );
+
+  return v_id;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Row level security.
 -- The app signs in with role buttons (no passwords), so every visitor is the
 -- "anon" database role. Every table is readable and nothing is writable
--- directly. The only write paths are raise_request() and perform_action()
--- above, which check the role and the step before they change anything.
+-- directly. The only write paths are raise_request(), perform_action() and
+-- save_ai_answer() above, which check what they are given before they write.
 -- ---------------------------------------------------------------------------
 alter table public.equipment   enable row level security;
 alter table public.spare_parts enable row level security;
@@ -562,6 +614,9 @@ grant select on public.equipment, public.spare_parts, public.requests,
 revoke all on function public.perform_action(text, text, text, text, date, text) from public;
 grant execute on function public.perform_action(text, text, text, text, date, text)
   to anon, authenticated;
+
+revoke all on function public.save_ai_answer(text, text, jsonb) from public;
+grant execute on function public.save_ai_answer(text, text, jsonb) to anon, authenticated;
 
 revoke all on function public.raise_request(text, text, text, text, text) from public;
 grant execute on function public.raise_request(text, text, text, text, text)

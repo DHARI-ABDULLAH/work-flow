@@ -1,4 +1,5 @@
 import { requestNumber, sentenceCase } from "./format";
+import { daysBetween } from "./service";
 import { isExactRequestNumber, matchesAnyTerm } from "./search";
 import type { EquipmentRow, Priority } from "./types";
 import type { WorkItem } from "./work";
@@ -116,6 +117,12 @@ export function coverSentence(group: EquipmentGroup): string {
   }
 }
 
+/** What a request needs to be counted as a repeat. */
+export type RepeatInput = Pick<
+  HistoryItem,
+  "request_no" | "request_date" | "work_description" | "tag_no" | "work_type" | "status"
+>;
+
 export type RepeatFault = {
   tag: string;
   description: string;
@@ -126,21 +133,13 @@ export type RepeatFault = {
   average: number;
 };
 
-function daysBetween(from: string, to: string): number {
-  const parse = (value: string) => {
-    const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-    return Date.UTC(year, month - 1, day);
-  };
-  return Math.round((parse(to) - parse(from)) / 86_400_000);
-}
-
 /**
  * The same fault on the same tag more than once: a corrective job with the same
  * description. Cancelled requests are not counted, and planned work (service,
  * inspection) repeats on purpose, so it is not a fault.
  */
-export function repeatFaults(history: HistoryItem[]): RepeatFault[] {
-  const groups = new Map<string, HistoryItem[]>();
+export function repeatFaults<T extends RepeatInput>(history: T[]): RepeatFault[] {
+  const groups = new Map<string, T[]>();
   for (const request of history) {
     if (request.work_type !== "CORRECTIVE" || request.status === "Cancelled") continue;
     const key = `${request.tag_no}\u0000${request.work_description}`;

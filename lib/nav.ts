@@ -14,7 +14,7 @@ const MY_WORK: NavItem = { href: "/work", label: "My work", icon: "work", ready:
 const NEW_REQUEST: NavItem = { href: "/new", label: "New", icon: "new", ready: true };
 const EQUIPMENT: NavItem = { href: "/equipment", label: "Equipment", icon: "equipment", ready: true };
 const STOCK: NavItem = { href: "/stock", label: "Stock", icon: "stock", ready: true };
-const ADVISOR: NavItem = { href: "/advisor", label: "Advisor", icon: "advisor", ready: false };
+const ADVISOR: NavItem = { href: "/advisor", label: "Advisor", icon: "advisor", ready: true };
 
 /** Bottom navigation per role (project brief, section 8). */
 export const NAV: Record<RoleId, NavItem[]> = {

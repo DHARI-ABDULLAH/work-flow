@@ -36,6 +36,12 @@ export function CoverChip({ cover }: { cover: Cover }) {
   return <span className={`${CHIP} ${COVER_STYLE[cover]}`}>{COVER_LABEL[cover]}</span>;
 }
 
+/** A service date that has passed. The number of days is left out when it is not known. */
+export function OverdueChip({ days }: { days: number | null }) {
+  const text = days === null ? "Overdue" : `Overdue ${days} ${days === 1 ? "day" : "days"}`;
+  return <span className={`${CHIP} bg-high-bg text-high-fg`}>{text}</span>;
+}
+
 /** A unit's running status. Only a unit that is out of service is marked. */
 export function RunningStatus({ status }: { status: RunningStatusValue | null }) {
   if (status === "OUT OF SERVICE") {
