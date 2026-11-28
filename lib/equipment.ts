@@ -132,33 +132,27 @@ function unitState(unit: Pick<EquipmentRow, "tag_no" | "running_status">): strin
 }
 
 /**
- * The message at the top of a unit page: this unit's own state first, then the
- * state of its equipment. For P-202: "P-202 is running. P-204 is out of service,
- * so there is no spare until it is fixed."
+ * The message at the top of a unit page: this unit's own state first, then what
+ * is left of the standby cover. For P-202: "P-202 is running. P-204 is out of
+ * service, so only one standby is left." On the stopped unit itself the two
+ * parts are one sentence: "P-204 is out of service, so only one standby is left."
+ * "No standby left" is said only when no unit of the equipment is on standby.
  */
 export function unitSentence(group: EquipmentGroup, unit: Pick<EquipmentRow, "tag_no" | "running_status">): string {
-  const own = unitState(unit);
-  const isDown = unit.running_status === "OUT OF SERVICE";
-  const others = group.down.filter((down) => down.tag_no !== unit.tag_no);
+  if (group.down.length === 0) return `${unitState(unit)} All three units are available.`.trim();
 
-  let equipment: string;
-  if (group.cover === "FULL") {
-    equipment = "All three units are available.";
-  } else if (isDown) {
-    equipment =
-      group.cover === "NONE"
-        ? others.length > 0
-          ? `No standby is left. ${tagList(others)} ${others.length > 1 ? "are" : "is"} also out of service. Fix first.`
-          : "No standby is left. Fix first."
-        : "Fix it to get the spare back before the next fault.";
-  } else {
-    const many = others.length > 1;
-    equipment =
-      group.cover === "NONE"
-        ? `No standby is left. ${tagList(others)} ${many ? "are" : "is"} out of service. Fix first.`
-        : `${tagList(others)} ${many ? "are" : "is"} out of service, so there is no spare until ${many ? "they are" : "it is"} fixed.`;
-  }
-  return `${own} ${equipment}`.trim();
+  const standby = group.units.filter((candidate) => candidate.running_status === "STANDBY").length;
+  const many = group.down.length > 1;
+  const left =
+    standby === 0
+      ? "there is no standby left"
+      : standby === 1
+        ? "only one standby is left"
+        : `only ${standby === 2 ? "two" : standby} standbys are left`;
+  const equipment = `${tagList(group.down)} ${many ? "are" : "is"} out of service, so ${left}.`;
+
+  // A stopped unit is already named in the sentence about the equipment.
+  return unit.running_status === "OUT OF SERVICE" ? equipment : `${unitState(unit)} ${equipment}`.trim();
 }
 
 /** What a request needs to be counted as a repeat. */
