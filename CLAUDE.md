@@ -1,0 +1,251 @@
+# Work Flow — project brief for Claude Code
+
+Read this file fully before writing any code. It is the agreed scope. Do not add
+features that are not listed here. If something is unclear, ask before building.
+
+## 1. What we are building
+
+Work Flow is a mobile-first web app (PWA) for an oil and gas facility. One maintenance
+request has one number that Operations, Maintenance and Store all follow, from the
+moment a fault is noticed until the equipment is back in service.
+
+It is a hackathon project. The data is demo data, not real plant data.
+
+Problems it solves:
+
+- "What happened to that pump?" is answered by phone calls. Each department holds
+  part of the answer.
+- "The part has arrived" is unclear: at the Store, or at the site?
+- Nobody knows who has the next step.
+- Spare parts are hard-reserved "just in case", so the job that really needs the
+  part cannot get it.
+
+## 2. Hard rules
+
+1. Exactly FOUR features (section 4). Never present a fifth. Filters, colours, role
+   pages, sign-in and the reset button are NOT features and are never called features.
+2. English only: every label, button, message and all AI output. Left-to-right.
+   Use field terms: work order, standby, change over, spare part, tag number.
+3. Mobile first. Design for a phone: cards instead of wide tables, large tap targets,
+   bottom navigation, ONE primary action button per screen. Must work in Safari on
+   iPhone and Chrome on Android.
+4. Three roles, one demo user each: Operator, Engineer, Store Keeper. Treat it as a normal
+   working day. Do not mention shifts or shift handover anywhere.
+5. No secrets in the repository. Keys are read from environment variables only.
+   `ANTHROPIC_API_KEY` is server-side only and never gets a `NEXT_PUBLIC_` prefix.
+6. Every phase must work on the deployed link before the next phase starts.
+7. The README must state that the data is demo data and that the project was built
+   with Claude Code and the Claude API.
+
+## 3. Roles and permissions
+
+| Role     | Department  | Can do                                                                 |
+|----------|-------------|------------------------------------------------------------------------|
+| Operator | Operations  | Raise a request, cancel it (with reason), confirm back in service      |
+| Engineer | Maintenance | Accept, inspect, request a spare part, confirm part received at site, start repair, record repair complete |
+| Store Keeper | Store    | Reserve stock, mark not in stock, order from supplier with expected date, supplier delivery received, mark as sent |
+
+- Sign-in: one screen with three buttons. No passwords.
+- Everyone can read every request. Each role only sees the action button for its own step.
+- A request with no spare part never appears in the Store Keeper's list.
+- Enforce permissions in the database/server as well as in the UI.
+
+## 4. The four features
+
+1. **Request tracking** — a unique request number, moving between the three
+   departments, always showing status, priority and who has the next step.
+2. **Spare part management** — a part can be reserved ONLY against a real request
+   (this is the answer to hard reservations). Supplier order with expected date,
+   visible to Engineer and Operator. Part tracked: store, on the way, at site.
+3. **Equipment priority and history** — every equipment has three units. Priority is
+   calculated from how many units are left. Every tag has a history of its jobs.
+4. **AI advisor** — per-role recommendations calculated from the history, with the
+   request numbers used as evidence.
+
+## 5. Request life cycle
+
+Status values (exact text): `Pending`, `In Progress`, `Waiting Spare Part`, `Done`, `Cancelled`.
+
+Without a spare part:
+raise (Operator) > accept (Engineer) > inspect (Engineer) > start repair (Engineer)
+> repair complete (Engineer) > confirm back in service (Operator) = Done
+
+With a spare part:
+raise > accept and inspect > request part (Engineer) > reserve OR not in stock > order
+with expected date > supplier delivery received (Store Keeper) > mark as sent
+(Store Keeper) > received at site (Engineer) > start repair (Engineer)
+> repair complete (Engineer) > confirm (Operator) = Done
+
+Action buttons added to the steps above:
+- Engineer "Start repair": Status In Progress, Remarks REPAIR IN PROGRESS.
+- Store Keeper "Supplier delivery received": Part Status READY AT STORE, in store +1,
+  reserved +1, Action By stays STORE.
+
+| Step reached                     | Status              | Action By   | Part Status           | Remarks                                         |
+|----------------------------------|---------------------|-------------|-----------------------|-------------------------------------------------|
+| New request                      | Pending             | MAINTENANCE |                       | NEW REQUEST - WAITING MAINTENANCE               |
+| Accepted                         | Pending             | MAINTENANCE |                       | RECEIVED BY MAINTENANCE - INSPECTION PENDING    |
+| Inspected, no part needed        | Pending             | MAINTENANCE |                       | INSPECTED - JOB SCHEDULED WITH MAINTENANCE      |
+| Part requested                   | Waiting Spare Part  | STORE       | STORE CHECKING        | PART REQUESTED - STORE CHECKING STOCK           |
+| Not in stock                     | Waiting Spare Part  | STORE       | NOT IN STOCK          | PART NOT IN STOCK - STORE TO ORDER              |
+| Ordered                          | Waiting Spare Part  | STORE       | ORDERED FROM SUPPLIER | PART ORDERED FROM SUPPLIER - EXPECTED dd-Mon    |
+| Supplier delivery received       | Waiting Spare Part  | STORE       | READY AT STORE        | PART READY AT STORE - WAITING DELIVERY          |
+| Reserved                         | Waiting Spare Part  | STORE       | READY AT STORE        | PART READY AT STORE - WAITING DELIVERY          |
+| Sent                             | Waiting Spare Part  | MAINTENANCE | ON THE WAY            | PART ON THE WAY TO SITE                         |
+| Received at site                 | In Progress         | MAINTENANCE | RECEIVED AT SITE      | PART RECEIVED AT SITE - READY TO START          |
+| Repair started                   | In Progress         | MAINTENANCE |                       | REPAIR IN PROGRESS                              |
+| Repair complete                  | In Progress         | OPERATIONS  | INSTALLED (if a part) | REPAIR COMPLETED - WAITING OPERATION CONFIRMATION |
+| Confirmed                        | Done                |             |                       | WORK COMPLETED AND SYSTEM NORMAL                |
+
+Stock effects: reserve = reserved +1. Mark as sent = in store -1 and reserved -1.
+Supplier delivery received = in store +1 and reserved +1. Available = in store - reserved.
+Reserve is only possible when available > 0.
+
+## 6. Priority rule (feature 3)
+
+Each equipment (for example Export Crude Pump) has three units. Each main unit has a
+Running Status: `RUNNING`, `STANDBY` or `OUT OF SERVICE`.
+
+```
+units_left = units of that equipment that are RUNNING or STANDBY
+if equipment_stopped == YES and request is open and units_left <= 1 -> CRITICAL
+else if equipment_stopped == YES                                     -> HIGH
+else if work_type == CORRECTIVE                                      -> MEDIUM
+else                                                                 -> LOW
+```
+
+- CRITICAL: no standby left. Fix first.
+- HIGH: the third unit is down. Fix it to get the spare back before the next fault.
+- When a request with Equipment Stopped = YES is raised, set that unit to OUT OF SERVICE.
+  When the Operator confirms back in service, set it back to STANDBY.
+- Priority is always calculated, never typed.
+
+## 7. Data
+
+Source file: `data/Work_Flow_Requests.xlsx` (the owner adds it to the repo).
+
+| Sheet       | Use                                                                    |
+|-------------|------------------------------------------------------------------------|
+| Requests    | 243 requests, 28-Nov-2025 to 27-Nov-2026 (exactly 12 months), 65% Done |
+| Equipment   | 30 main units (10 equipment x 3) and their accessories, one row per tag |
+| Spare Parts | 22 parts: in store, reserved, on order, minimum stock                  |
+| Schema      | Every request column: database field, type, allowed values, defaults   |
+| Summary     | Formulas only. Do not import. The app calculates these itself.         |
+
+- Follow the Schema sheet exactly for field names, types and allowed values.
+- Priority and Available are formulas in the sheet: calculate them in the app.
+- Request numbers look like `R-405`. The next new number is one above the highest
+  existing number. `R-042` is the live demo request and sits outside the sequence:
+  ignore it when finding the highest number and never reuse it.
+- New request defaults: Status Pending, Action By MAINTENANCE, Request Date and
+  Last Update today, part fields empty, Remarks "NEW REQUEST - WAITING MAINTENANCE".
+- Add an `events` table (request_no, at, role, action, note) and write one row for
+  every action. Seed one "raised" event per existing request.
+- Dates are shown as dd-Mon-yyyy (26-Nov-2026).
+- Provide a seed script and a "Reset demo" control that restores the seed data.
+
+Demo story that must stay true: Export Crude Pump P-204 has four
+"PUMP MECHANICAL SEAL LEAK" requests in 12 months (R-101, R-138, R-209, R-042), service
+every 6 months, spare part S-17. R-042 is open: equipment stopped, part READY AT STORE,
+Action By STORE, priority HIGH.
+
+## 8. Pages (bottom navigation per role)
+
+| Page          | Content                                                              | Operator | Engineer | Store Keeper |
+|---------------|----------------------------------------------------------------------|----------|----------|---------|
+| Sign in       | Three role buttons                                                   | yes      | yes      | yes     |
+| My work       | Count tiles (tap to filter), request cards, filter by status and priority | yes | yes      | yes     |
+| New request   | Tag, what was seen, work type, equipment stopped                     | yes      | no       | no      |
+| Request page  | Status, priority, next step, part status, history, one action button | yes      | yes      | with part only |
+| Equipment     | Units with running status, tag history, repeat faults                | yes      | yes      | no      |
+| Stock         | In store, reserved, available, on order, minimum                     | no       | no       | yes     |
+| AI advisor    | Recommendations for this role                                        | yes      | yes      | yes     |
+
+Count tiles on My work:
+- Operator: equipment out of service, waiting my confirmation, my open requests.
+- Engineer: with me now, waiting spare part, part at site ready to start.
+- Store Keeper: to check, ready to send, on supplier order.
+
+## 9. AI advisor (feature 4)
+
+Principle: the code calculates the numbers, Claude explains and recommends, and every
+recommendation lists the request numbers it used. The AI recommends; the person decides.
+
+- One server route calls the Claude API. Look up the current model id in
+  https://docs.claude.com — do not guess it.
+- Send only the rows needed plus the calculated numbers. Ask for JSON back.
+- Save each answer in the database and show the saved answer first; a button refreshes it.
+- If data is not enough for a recommendation, the AI must say so instead of guessing.
+
+Numbers the code calculates per tag / part: times the same job repeated on the same
+tag, days between repeats, part wait hours, last and next service and the service
+interval, units left, in store vs minimum stock, times requested.
+
+| Role     | Recommendations                                                                 |
+|----------|---------------------------------------------------------------------------------|
+| Operator | Equipment with no standby; equipment that keeps failing; expected return; change-over caution |
+| Engineer | Maintenance plan and service interval (for example 6 months to 4); part failing early; likely cause to check |
+| Store Keeper  | Order now and how many; parts below minimum; parts whose shortage caused the longest waits; review part quality |
+
+JSON shape:
+
+```json
+{"recommendations": [{"title": "", "priority": "CRITICAL|HIGH|MEDIUM|LOW",
+  "action": "", "reason": "", "evidence": ["R-101"], "confidence": "high|medium|low"}]}
+```
+
+## 10. Design
+
+| Token   | Hex     | Use                                    |
+|---------|---------|----------------------------------------|
+| Navy    | #1F3864 | Header, titles                         |
+| Teal    | #0E7C86 | The one action button per screen       |
+| Page    | #F4F6F8 | Background                             |
+| Card    | #FFFFFF | Cards                                  |
+| Text    | #1B2430 | Main text                              |
+| Muted   | #5B6875 | Secondary text                         |
+| Border  | #DDE3EA | Lines                                  |
+
+Status chips (background / text): Done #D5E8D4 / #2E7D32, Pending #BDD7EE / #1F4E9A,
+In Progress #FCE4B6 / #9A4A0E, Waiting Spare Part #E4D7F5 / #6A3FA0,
+Cancelled #F8CBD0 / #A00000.
+
+Priority chips: CRITICAL #C00000 / #FFFFFF, HIGH #F8CBAD / #9C2B00,
+MEDIUM #FFF2CC / #7F6000, LOW #E2EFDA / #375623.
+
+Rules: teal only for the action button; red only for alerts; roles are shown by name,
+not by colour. App name in the header: "Work Flow".
+
+## 11. Tech
+
+- Next.js (App Router, TypeScript), Tailwind CSS, PWA manifest
+- Supabase (Postgres, realtime) for data
+- Vercel for hosting, auto-deploy from the main branch
+- Environment variables: `ANTHROPIC_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- Provide `supabase/schema.sql` and a seed script the owner can run.
+
+## 12. Build order
+
+Commit and push at the end of each phase. Tell the owner what to test on the phone.
+
+1. Foundation: project, deploy, database tables, seed data, sign-in with three roles.
+   Done when the link opens on a phone and shows the three roles.
+2. Requests: My work with count tiles and filters, request page.
+   Done when R-042 shows the same information from every role.
+3. Actions: one action button per step, permissions, stock effects, priority, events.
+   Done when the Store Keeper presses "Mark as sent" on one phone and the Operator sees
+   it change on another.
+4. AI advisor and equipment page.
+   Done when P-204 gives different advice per role and names R-101, R-138, R-209, R-042.
+5. Only if time is left, in this order: Reset demo, New request, Stock page.
+6. README, final checks. No new features.
+
+## 13. Demo scenario (must work end to end)
+
+1. Operator opens R-042: Export Crude Pump P-204 stopped, part ready at the Store.
+2. Store Keeper presses "Mark as sent".
+3. Operator sees "PART ON THE WAY TO SITE"; next step is with the Engineer.
+4. Engineer opens P-204 and runs the AI analysis: seal leak repeated four times,
+   with the request numbers.
+5. Store Keeper opens the AI advisor: stock advice for S-17.
