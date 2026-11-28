@@ -9,6 +9,7 @@
 import ExcelJS from "exceljs";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
+import { buildHistory } from "./seed-history";
 
 const SOURCE = path.join("data", "Work_Flow_Requests.xlsx");
 const TARGET = path.join("supabase", "seed.sql");
@@ -188,6 +189,20 @@ async function main() {
   });
   if (problems.length) throw new Error(`Data problems in ${SOURCE}:\n  ${problems.join("\n  ")}`);
 
+  // The steps each request went through to reach its current step (request data is not changed).
+  const history = buildHistory(
+    requests.map((row) => ({
+      no: row[0] as string,
+      requestDate: row[1] as string,
+      status: row[8] as string,
+      hasPart: row[11] !== null,
+      partStatus: row[12] as string | null,
+      waitHours: row[13] as number | null,
+      lastUpdate: row[15] as string,
+      remarks: row[17] as string | null,
+    })),
+  );
+
   // --- SQL -----------------------------------------------------------------
   const out = `-- Work Flow - demo seed data (demo data only, not real plant data)
 --
@@ -199,7 +214,8 @@ async function main() {
 -- public.reset_demo(), which restores the seed data, lets the app call it
 -- (the "Reset demo" button), and calls it once.
 --
--- ${requests.length} requests, ${equipment.length} equipment tags, ${parts.length} spare parts.
+-- ${requests.length} requests, ${equipment.length} equipment tags, ${parts.length} spare parts,
+-- ${requests.length + history.length} history events.
 
 create or replace function public.reset_demo()
 returns void
@@ -237,7 +253,14 @@ ${insert(
          'NEW REQUEST - WAITING MAINTENANCE'
   from public.requests
   order by request_date, request_no;
-end
+
+  -- The earlier steps of each request, up to where it is now: the same actions,
+  -- roles and notes that perform_action() writes. Request data is not touched.
+${insert(
+  "events",
+  ["request_no", "at", "role", "action", "note"],
+  history.map((event) => [event.requestNo, event.at, event.role, event.action, event.note]),
+)}end
 $seed$;
 
 -- The "Reset demo" button on the sign-in screen calls this function. It is

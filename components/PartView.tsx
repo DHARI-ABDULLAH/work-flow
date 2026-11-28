@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Card } from "@/components/Card";
+import { Chevron } from "@/components/Chevron";
 import { BelowMinimumChip, PriorityChip } from "@/components/Chips";
 import { Figure } from "@/components/StockList";
 import { formatDate, sentenceCase } from "@/lib/format";
@@ -116,16 +117,19 @@ function RequestGroup({
               <li key={request.request_no}>
                 <Link
                   href={`/requests/${request.request_no}`}
-                  className="flex min-h-14 flex-col justify-center gap-1 py-3 transition-colors active:bg-page"
+                  className="flex min-h-14 items-center gap-3 py-3 transition-colors active:bg-page"
                 >
-                  <span className="flex items-center justify-between gap-3">
-                    <span className="text-base font-medium text-navy">{request.request_no}</span>
-                    <PriorityChip priority={request.priority} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="text-base font-medium text-navy">{request.request_no}</span>
+                      <PriorityChip priority={request.priority} />
+                    </span>
+                    <span className="text-base text-ink">{sentenceCase(request.work_description)}</span>
+                    <span className="text-sm text-muted">
+                      {request.tag_no} · {detail(request)}
+                    </span>
                   </span>
-                  <span className="text-base text-ink">{sentenceCase(request.work_description)}</span>
-                  <span className="text-sm text-muted">
-                    {request.tag_no} · {detail(request)}
-                  </span>
+                  <Chevron />
                 </Link>
               </li>
             ))}

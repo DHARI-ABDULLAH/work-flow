@@ -60,36 +60,34 @@ export type Tile = {
   count?: (matching: WorkItem[]) => number;
 };
 
-/** Count tiles on My work, per role. Tapping one filters the list. */
+/**
+ * Count tiles on My work, per role. They are the filter: one is always selected,
+ * and the first one is the person's own work (the requests whose next step is
+ * their role). "All open" shows everything that is not closed.
+ */
 export const TILES: Record<RoleId, Tile[]> = {
   operator: [
+    { id: "with-me", label: "Waiting my confirmation", match: (r) => r.action_by === "OPERATIONS" },
     {
       id: "out-of-service",
       label: "Equipment out of service",
       match: (r) => isOpen(r) && r.equipment_stopped === "YES",
       count: (matching) => new Set(matching.map((r) => r.unit)).size,
     },
-    {
-      id: "my-confirmation",
-      label: "Waiting my confirmation",
-      match: (r) => r.action_by === "OPERATIONS",
-    },
-    { id: "open", label: "My open requests", match: (r) => isOpen(r) },
+    { id: "open", label: "All open requests", match: (r) => isOpen(r) },
   ],
   engineer: [
     { id: "with-me", label: "With me now", match: (r) => r.action_by === "MAINTENANCE" },
-    {
-      id: "waiting-part",
-      label: "Waiting spare part",
-      match: (r) => r.status === "Waiting Spare Part",
-    },
+    { id: "waiting-part", label: "Waiting spare part", match: (r) => r.status === "Waiting Spare Part" },
     {
       id: "part-at-site",
       label: "Part at site, ready to start",
       match: (r) => r.step === "received_at_site",
     },
+    { id: "open", label: "All open", match: (r) => isOpen(r) },
   ],
   store_keeper: [
+    { id: "with-me", label: "With me now", match: (r) => r.action_by === "STORE" },
     { id: "to-check", label: "To check", match: (r) => r.part_status === "STORE CHECKING" },
     { id: "ready-to-send", label: "Ready to send", match: (r) => r.part_status === "READY AT STORE" },
     {
@@ -97,8 +95,12 @@ export const TILES: Record<RoleId, Tile[]> = {
       label: "On supplier order",
       match: (r) => r.part_status === "ORDERED FROM SUPPLIER",
     },
+    { id: "open", label: "All open", match: (r) => isOpen(r) },
   ],
 };
+
+/** The tile My work opens on: the requests whose next step is this role. */
+export const DEFAULT_TILE = "with-me";
 
 export type StatusFilter = "open" | "all" | Status;
 export type PriorityFilter = "all" | Priority;

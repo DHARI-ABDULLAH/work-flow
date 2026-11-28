@@ -138,11 +138,27 @@ export function AdvicePanel({
   );
 }
 
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/)
+    .filter((word) => word.length > 2);
+
+/** A title that is the action again, as a sentence, adds nothing: it is left out. */
+function titleRepeatsAction(title: string, action: string): boolean {
+  const titleWords = words(title);
+  if (titleWords.length < 4) return false; // a short topic label is what a title should be
+  const inAction = new Set(words(action));
+  return titleWords.filter((word) => inAction.has(word)).length / titleWords.length >= 0.7;
+}
+
 function RecommendationCard({ recommendation: r }: { recommendation: Recommendation }) {
+  const showTitle = !titleRepeatsAction(r.title, r.action);
   return (
     <article className="rounded-2xl border border-line bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="text-base font-medium text-navy">{r.title}</h3>
+      <div className={`flex items-start gap-3 ${showTitle ? "justify-between" : "justify-start"}`}>
+        {showTitle ? <h3 className="text-base font-medium text-navy">{r.title}</h3> : null}
         <PriorityChip priority={r.priority} />
       </div>
       <p className="mt-2 text-base font-medium text-ink">{r.action}</p>

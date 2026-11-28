@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Chevron } from "@/components/Chevron";
 import { BelowMinimumChip } from "@/components/Chips";
 import { SearchBox } from "@/components/SearchBox";
 import { Segments } from "@/components/Segments";
@@ -132,27 +133,30 @@ function PartCard({ part, hint }: { part: PartRow; hint: string | null }) {
   return (
     <Link
       href={`/stock/${part.part_no}`}
-      className="block rounded-2xl border border-line bg-card p-4 transition-colors active:bg-page"
+      className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 transition-colors active:bg-page"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-base font-medium text-navy">{sentenceCase(part.part_name)}</p>
-          <p className="text-sm text-muted">{part.part_no}</p>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-base font-medium text-navy">{sentenceCase(part.part_name)}</p>
+            <p className="text-sm text-muted">{part.part_no}</p>
+          </div>
+          {isBelowMinimum(part) ? <BelowMinimumChip /> : null}
         </div>
-        {isBelowMinimum(part) ? <BelowMinimumChip /> : null}
+
+        <dl className="mt-4 grid grid-cols-4 gap-2">
+          <Figure label="In store" value={part.in_store} />
+          <Figure label="Reserved" value={part.reserved} />
+          <Figure label="Available" value={part.available} strong />
+          <Figure label="Minimum" value={part.minimum_stock} />
+        </dl>
+
+        {part.on_order > 0 ? (
+          <p className="mt-3 text-sm text-muted">{part.on_order} on order from supplier</p>
+        ) : null}
+        {hint ? <p className="mt-2 text-sm text-muted">{hint}</p> : null}
       </div>
-
-      <dl className="mt-4 grid grid-cols-4 gap-2">
-        <Figure label="In store" value={part.in_store} />
-        <Figure label="Reserved" value={part.reserved} />
-        <Figure label="Available" value={part.available} strong />
-        <Figure label="Minimum" value={part.minimum_stock} />
-      </dl>
-
-      {part.on_order > 0 ? (
-        <p className="mt-3 text-sm text-muted">{part.on_order} on order from supplier</p>
-      ) : null}
-      {hint ? <p className="mt-2 text-sm text-muted">{hint}</p> : null}
+      <Chevron />
     </Link>
   );
 }

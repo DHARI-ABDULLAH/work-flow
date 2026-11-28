@@ -14,6 +14,9 @@ import { getSupabase } from "@/lib/supabase";
 /** The function may run up to a minute: the AI call is the slow part. */
 export const maxDuration = 60;
 
+/** Shown when the answer could not be kept. The reason is in the server log, not on the page. */
+const SAVE_FAILED = "Advice could not be saved. It is shown below but will not be kept.";
+
 /** Asking again within this many seconds is refused, so a double tap does not pay twice. */
 const COOLDOWN_SECONDS = 10;
 
@@ -103,16 +106,13 @@ export async function POST(request: Request) {
       });
       if (error) {
         console.error("Work Flow: saving the advice failed:", error.code, error.message);
-        note =
-          error.code === "PGRST202"
-            ? "The advice was not saved: run supabase/schema.sql, then supabase/seed.sql, in the Supabase SQL Editor."
-            : "The advice was not saved. It is shown now but will not be there next time.";
+        note = SAVE_FAILED;
       } else {
         saved = true;
       }
     } catch (error) {
       console.error("Work Flow: saving the advice threw:", error instanceof Error ? error.name : "Error");
-      note = "The advice was not saved. It is shown now but will not be there next time.";
+      note = SAVE_FAILED;
     }
 
     return NextResponse.json({ ok: true, advice, savedAt: generatedAt, saved, note } satisfies AdviceResponse);

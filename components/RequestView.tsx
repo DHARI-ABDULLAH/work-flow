@@ -351,8 +351,10 @@ function SparePart({
 function Details({ request: r, historyHref }: { request: RequestRow; historyHref?: string }) {
   const rows: [string, string][] = [
     ["Equipment", sentenceCase(r.equipment)],
-    ["Unit", r.unit],
-    ["Tag number", r.tag_no],
+    // A main unit is its own tag: show one row, not two with the same value.
+    ...(r.unit === r.tag_no
+      ? ([["Unit / tag number", r.unit]] as [string, string][])
+      : ([["Unit", r.unit], ["Tag number", r.tag_no]] as [string, string][])),
     ["Work type", sentenceCase(r.work_type)],
     ["Equipment stopped", sentenceCase(r.equipment_stopped)],
     ["Requested", formatDate(r.request_date)],

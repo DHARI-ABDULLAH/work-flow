@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Chevron } from "@/components/Chevron";
 import { PriorityChip, StatusChip } from "@/components/Chips";
 import { SearchBox } from "@/components/SearchBox";
 import { sentenceCase } from "@/lib/format";
@@ -11,6 +12,7 @@ import type { RoleId } from "@/lib/roles";
 import { buildSearchIndex, isExactRequestNumber, matchesSearch, searchTerms } from "@/lib/search";
 import { useStoredText } from "@/lib/stored-text";
 import {
+  DEFAULT_TILE,
   PRIORITIES,
   PRIORITY_LABEL,
   STATUSES,
@@ -34,8 +36,12 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
     if (latest.ok) setRequests(latest.data);
   });
 
-  const [tileId, setTileId] = useState<string | null>(null);
-  // null = not chosen: Open, or All while searching so a closed request can be found.
+  // The tile of the list. null = not chosen yet: the person's own work.
+  const [chosenTile, setChosenTile] = useState<string | null>(null);
+  // A search looks in all statuses, so it ignores the tile above. Only a tile tapped
+  // during the search narrows it; clearing the search forgets that.
+  const [searchTile, setSearchTile] = useState<string | null>(null);
+  // null = not chosen: Open, or All while searching.
   const [chosenStatus, setChosenStatus] = useState<StatusFilter | null>(null);
   const [priority, setPriority] = useState<PriorityFilter>("all");
   // Kept when a request is opened and the person comes back.
@@ -56,7 +62,10 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
     [tiles, requests],
   );
 
-  const activeTile = tiles.find((tile) => tile.id === tileId) ?? null;
+  // The selected tile. A Status other than Open shows more than a tile can, so no
+  // tile is selected then.
+  const activeTileId = searching ? searchTile : chosenStatus !== null ? null : (chosenTile ?? DEFAULT_TILE);
+  const activeTile = tiles.find((tile) => tile.id === activeTileId) ?? null;
   const visible = useMemo(() => {
     const found = searchIndex
       .filter(
@@ -75,35 +84,52 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
       : found;
   }, [searchIndex, searching, terms, activeTile, status, priority]);
 
+  function changeQuery(value: string) {
+    setQuery(value);
+    if (value.trim() === "") setSearchTile(null);
+  }
+
   function chooseTile(id: string) {
-    if (tileId === id) {
-      setTileId(null);
-      return;
-    }
+    if (activeTileId === id) return;
     // A tile is a fresh view of open work: start from the default filters.
-    setTileId(id);
+    setChosenTile(id);
+    if (searching) setSearchTile(id);
     setChosenStatus(null);
     setPriority("all");
   }
 
   function chooseStatus(next: StatusFilter) {
+    if (next === "open") {
+      setChosenStatus(null);
+      return;
+    }
+    // Tiles only show open work, so another Status leaves no tile selected.
     setChosenStatus(next);
-    // Tiles only count open work, so a closed status cannot be combined with one.
-    if (next === "Done" || next === "Cancelled") setTileId(null);
+    setChosenTile(null);
+    setSearchTile(null);
   }
 
   return (
     <>
-      <div className="grid grid-cols-3 gap-3">
+      <div
+        role="radiogroup"
+        aria-label="Show"
+        className={`grid gap-3 ${tiles.length <= 3 ? "grid-cols-3" : "grid-cols-2"}`}
+      >
         {tiles.map((tile, index) => {
-          const selected = tile.id === tileId;
+          const selected = tile.id === activeTileId;
+          // With 5 tiles in two columns the last one takes the whole row.
+          const wide = tiles.length > 3 && tiles.length % 2 === 1 && index === tiles.length - 1;
           return (
             <button
               key={tile.id}
               type="button"
-              aria-pressed={selected}
+              role="radio"
+              aria-checked={selected}
               onClick={() => chooseTile(tile.id)}
-              className={`flex min-h-24 flex-col items-start justify-between rounded-2xl border p-3 text-left transition-colors ${
+              className={`flex flex-col items-start justify-between rounded-2xl border p-3 text-left transition-colors ${
+                tiles.length <= 3 ? "min-h-24" : "min-h-20"
+              } ${wide ? "col-span-2" : ""} ${
                 selected ? "border-navy bg-navy text-white" : "border-line bg-card text-navy"
               }`}
             >
@@ -116,7 +142,7 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
         })}
       </div>
 
-      <SearchBox value={query} onChange={setQuery} placeholder="Search request, tag or description" />
+      <SearchBox value={query} onChange={changeQuery} placeholder="Search request, tag or description" />
 
       <div className="grid grid-cols-2 gap-3">
         <Select
@@ -169,19 +195,22 @@ function RequestCard({ request }: { request: WorkItem }) {
   return (
     <Link
       href={`/requests/${request.request_no}`}
-      className="block rounded-2xl border border-line bg-card p-4 transition-colors active:bg-page"
+      className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 transition-colors active:bg-page"
     >
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-base font-medium text-navy">{request.request_no}</span>
-        <span className="flex items-center gap-2">
-          <StatusChip status={request.status} />
-          <PriorityChip priority={request.priority} />
-        </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <span className="text-base font-medium text-navy">{request.request_no}</span>
+          <span className="flex items-center gap-2">
+            <StatusChip status={request.status} />
+            <PriorityChip priority={request.priority} />
+          </span>
+        </div>
+        <p className="mt-2 text-base text-ink">{sentenceCase(request.work_description)}</p>
+        <p className="mt-2 text-sm text-muted">
+          {request.tag_no} · {nextStep(request)}
+        </p>
       </div>
-      <p className="mt-2 text-base text-ink">{sentenceCase(request.work_description)}</p>
-      <p className="mt-2 text-sm text-muted">
-        {request.tag_no} · {nextStep(request)}
-      </p>
+      <Chevron />
     </Link>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AdvicePanel } from "@/components/AdvicePanel";
 import { Card, Notice } from "@/components/Card";
+import { Chevron } from "@/components/Chevron";
 import { CoverChip, OverdueChip, PriorityChip, RunningStatus, StatusChip } from "@/components/Chips";
 import type { SavedAdvice } from "@/lib/advisor/types";
 import { coverSentence, groupEquipment, repeatFaults, type HistoryItem } from "@/lib/equipment";
@@ -153,19 +154,22 @@ export function UnitView({
                 <li key={request.request_no}>
                   <Link
                     href={`/requests/${request.request_no}`}
-                    className="flex min-h-14 flex-col justify-center gap-1 py-3 transition-colors active:bg-page"
+                    className="flex min-h-14 items-center gap-3 py-3 transition-colors active:bg-page"
                   >
-                    <span className="flex items-center justify-between gap-3">
-                      <span className="text-base font-medium text-navy">{request.request_no}</span>
-                      <span className="flex items-center gap-2">
-                        <StatusChip status={request.status} />
-                        <PriorityChip priority={request.priority} />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <span className="text-base font-medium text-navy">{request.request_no}</span>
+                        <span className="flex items-center gap-2">
+                          <StatusChip status={request.status} />
+                          <PriorityChip priority={request.priority} />
+                        </span>
+                      </span>
+                      <span className="text-base text-ink">{sentenceCase(request.work_description)}</span>
+                      <span className="text-sm text-muted">
+                        {request.tag_no} · {formatDate(request.request_date)}
                       </span>
                     </span>
-                    <span className="text-base text-ink">{sentenceCase(request.work_description)}</span>
-                    <span className="text-sm text-muted">
-                      {request.tag_no} · {formatDate(request.request_date)}
-                    </span>
+                    <Chevron />
                   </Link>
                 </li>
               ))}

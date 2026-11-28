@@ -33,7 +33,7 @@ export function checkAdvice(text: string, allowedEvidence: Set<string>, max = 6)
   for (const item of list) {
     if (typeof item !== "object" || item === null) continue;
     const raw = item as Record<string, unknown>;
-    const title = clip(raw.title, 120);
+    const title = clip(raw.title, 80);
     const action = clip(raw.action, 400);
     if (!title || !action) continue;
 

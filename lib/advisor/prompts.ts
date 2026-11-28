@@ -78,7 +78,10 @@ Rules:
 - Priority: CRITICAL means no standby left or an immediate stop risk; HIGH means act this week; MEDIUM means plan it; LOW means monitor. Use priority_from_units_left from FACTS when it applies.
 - Confidence: high only when FACTS directly show it (for example 3 or more repeats with their request numbers); medium when you combine facts; low when you are inferring.
 - Order the recommendations from most urgent to least urgent. Give at most ${maxCount}, only for things that apply. Do not pad.
-- Write plain English for people in a plant: title up to 8 words; action one sentence; reason at most 2 short sentences. No markdown, no lists inside a field.
+- Write plain English for people in a plant. No markdown, no lists inside a field. The three text fields do different jobs and must not repeat each other:
+  - title: a short label for the topic, 2 to 5 words. It is not a sentence and not the decision. Examples: "P-204 service interval", "S-17 stock", "Gas compressor: no standby", "Seal fault on P-111".
+  - action: the decision, one sentence that starts with a verb. This is the only place the decision is written. Never put the action in the title.
+  - reason: at most 2 short sentences that say why, without repeating the action.
 - FACTS write job, part and equipment names in capital letters. Write them in normal sentence case (for example "Pump mechanical seal leak"), but keep tags, part numbers and request numbers exactly as given (P-204, S-17, R-101).
 - The AI recommends; the person decides.
 
