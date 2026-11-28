@@ -220,7 +220,7 @@ In Progress #FCE4B6 / #9A4A0E, Waiting Spare Part #E4D7F5 / #6A3FA0,
 Cancelled #F8CBD0 / #A00000.
 
 Priority chips: CRITICAL #C00000 / #FFFFFF, HIGH #F8CBAD / #9C2B00,
-MEDIUM #FFF2CC / #7F6000, LOW #E2EFDA / #375623.
+MEDIUM #FFF2CC / #5C4400, LOW #E2EFDA / #254016.
 
 Rules: teal only for the action button; red only for alerts; roles are shown by name,
 not by colour. App name in the header: "Work Flow".

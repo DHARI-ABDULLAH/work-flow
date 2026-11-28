@@ -6,13 +6,29 @@ import { getSavedAdvice } from "@/lib/requests";
 import type { RoleId } from "@/lib/roles";
 import { getRole } from "@/lib/session";
 
-const FOCUS: Record<RoleId, string> = {
-  operator:
-    "Equipment with no standby, equipment that keeps failing, when stopped equipment is expected back, and change-over cautions.",
-  engineer:
-    "The maintenance plan and service interval, parts that fail early, and the likely cause to check.",
-  store_keeper:
-    "What to order now and how many, parts below minimum, the longest waits caused by shortages, and when to review part quality.",
+const FOCUS: Record<RoleId, { intro: string; topics: string[] }> = {
+  operator: {
+    intro: "Worked out from the request history of every unit.",
+    topics: [
+      "Equipment with no standby",
+      "Equipment that keeps failing",
+      "When stopped equipment is expected back",
+      "Change-over cautions",
+    ],
+  },
+  engineer: {
+    intro: "Worked out from the request history and service dates of every unit.",
+    topics: ["The maintenance plan and service interval", "Parts that fail early", "The likely cause to check"],
+  },
+  store_keeper: {
+    intro: "Worked out from stock levels and the request history.",
+    topics: [
+      "What to order now, and how many",
+      "Parts below minimum stock",
+      "The longest waits caused by shortages",
+      "When to review part quality",
+    ],
+  },
 };
 
 export default function AdvisorPage() {
@@ -37,7 +53,8 @@ async function Advisor() {
       unit={null}
       initial={saved.ok ? saved.data : null}
       title={`Advice for the ${role.name}`}
-      intro={FOCUS[role.id]}
+      intro={FOCUS[role.id].intro}
+      topics={FOCUS[role.id].topics}
     />
   );
 }

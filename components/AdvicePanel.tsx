@@ -40,11 +40,14 @@ export function AdvicePanel({
   initial,
   title,
   intro,
+  topics,
 }: {
   unit: string | null;
   initial: SavedAdvice | null;
   title: string;
   intro: string;
+  /** What will be analysed. When given, a screen with no saved advice shows it as the main screen. */
+  topics?: string[];
 }) {
   const [shown, setShown] = useState<Shown | null>(() => fromSaved(initial));
   const [busy, setBusy] = useState(false);
@@ -93,24 +96,74 @@ export function AdvicePanel({
     }
   }
 
+  const button = (
+    <button
+      type="button"
+      onClick={run}
+      disabled={busy}
+      className="mt-4 min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white transition-opacity active:opacity-90 disabled:opacity-50"
+    >
+      {busy ? "Analysing..." : shown ? "Refresh" : unit ? "Analyse" : "Get advice"}
+    </button>
+  );
+
   return (
     <>
-      <Card label={title}>
-        <p className="mt-1 text-sm text-muted">{intro}</p>
-        <p className="mt-3 text-sm text-muted">
-          {shown
-            ? `Saved ${formatDateTime(shown.at)}${shown.model ? ` · ${MODEL_NAMES[shown.model] ?? shown.model}` : ""}`
-            : "No advice saved yet."}
-        </p>
-        <button
-          type="button"
-          onClick={run}
-          disabled={busy}
-          className="mt-3 min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white transition-opacity active:opacity-90 disabled:opacity-50"
-        >
-          {busy ? "Analysing..." : shown ? "Refresh" : unit ? "Analyse" : "Get advice"}
-        </button>
-      </Card>
+      {topics && !shown ? (
+        <Card>
+          <span
+            aria-hidden="true"
+            className="flex size-14 items-center justify-center rounded-2xl bg-page text-navy"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="size-7"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 4l1.8 4.7L18.5 10l-4.7 1.3L12 16l-1.8-4.7L5.5 10l4.7-1.3z" />
+              <path d="M18.5 15.5v4M16.5 17.5h4" />
+            </svg>
+          </span>
+          <h2 className="mt-4 text-xl font-medium text-navy">{title}</h2>
+          <p className="mt-1 text-base text-muted">{intro}</p>
+          <p className="mt-5 text-sm font-medium text-ink">What will be analysed</p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {topics.map((topic) => (
+              <li key={topic} className="flex items-start gap-3 text-base text-ink">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  className="mt-1 size-4 shrink-0 text-muted"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+                </svg>
+                <span>{topic}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-5 text-sm text-muted">No advice saved yet.</p>
+          {button}
+        </Card>
+      ) : (
+        <Card label={title}>
+          <p className="mt-1 text-sm text-muted">{intro}</p>
+          <p className="mt-3 text-sm text-muted">
+            {shown
+              ? `Saved ${formatDateTime(shown.at)}${shown.model ? ` · ${MODEL_NAMES[shown.model] ?? shown.model}` : ""}`
+              : "No advice saved yet."}
+          </p>
+          {button}
+        </Card>
+      )}
 
       {error ? <Notice title={error} /> : null}
       {note ? <p className="text-sm text-muted">{note}</p> : null}
@@ -158,16 +211,16 @@ function RecommendationCard({ recommendation: r }: { recommendation: Recommendat
   return (
     <article className="rounded-2xl border border-line bg-card p-4">
       <div className={`flex items-start gap-3 ${showTitle ? "justify-between" : "justify-start"}`}>
-        {showTitle ? <h3 className="text-base font-medium text-navy">{r.title}</h3> : null}
+        {showTitle ? <h3 className="min-w-0 text-sm font-medium text-muted">{r.title}</h3> : null}
         <PriorityChip priority={r.priority} />
       </div>
-      <p className="mt-2 text-base font-medium text-ink">{r.action}</p>
+      <p className="mt-3 text-lg leading-snug font-semibold text-ink">{r.action}</p>
       {r.reason ? <p className="mt-2 text-sm text-muted">{r.reason}</p> : null}
 
-      {r.evidence.length > 0 ? (
-        <div className="mt-3">
-          <p className="text-xs text-muted">Based on</p>
-          <div className="mt-1 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {r.evidence.length > 0 ? (
+          <>
+            <span className="text-xs text-muted">Based on</span>
             {r.evidence.map((requestNo) => (
               <Link
                 key={requestNo}
@@ -177,10 +230,12 @@ function RecommendationCard({ recommendation: r }: { recommendation: Recommendat
                 {requestNo}
               </Link>
             ))}
-          </div>
-        </div>
-      ) : null}
-      <p className="mt-2 text-xs text-muted">Confidence: {CONFIDENCE_LABEL[r.confidence]}</p>
+          </>
+        ) : null}
+        <span className="ml-auto inline-flex shrink-0 items-center rounded-full bg-page px-2.5 py-0.5 text-xs whitespace-nowrap text-muted">
+          {CONFIDENCE_LABEL[r.confidence]} confidence
+        </span>
+      </div>
     </article>
   );
 }

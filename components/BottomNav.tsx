@@ -37,7 +37,7 @@ const ICONS: Record<NavIcon, React.ReactNode> = {
   ),
 };
 
-function Icon({ name }: { name: NavIcon }) {
+function Icon({ name, active }: { name: NavIcon; active: boolean }) {
   return (
     <svg
       aria-hidden="true"
@@ -45,7 +45,7 @@ function Icon({ name }: { name: NavIcon }) {
       className="size-6"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth={active ? 2 : 1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -62,7 +62,7 @@ function isActive(href: string, pathname: string): boolean {
 
 export function BottomNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
-  const cell = "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs";
+  const cell = "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs";
 
   return (
     <nav
@@ -78,14 +78,23 @@ export function BottomNav({ items }: { items: NavItem[] }) {
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`${cell} transition-colors ${active ? "font-medium text-navy" : "text-muted"}`}
+                  className={`${cell} transition-colors ${active ? "font-semibold text-navy" : "text-muted"}`}
                 >
-                  <Icon name={item.icon} />
+                  {active ? (
+                    <span aria-hidden="true" className="absolute top-0 h-0.5 w-10 rounded-full bg-navy" />
+                  ) : null}
+                  <span
+                    className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${active ? "bg-navy/10" : ""}`}
+                  >
+                    <Icon name={item.icon} active={active} />
+                  </span>
                   {item.label}
                 </Link>
               ) : (
                 <span aria-disabled="true" className={`${cell} text-muted/40`}>
-                  <Icon name={item.icon} />
+                  <span className="flex h-8 w-14 items-center justify-center">
+                    <Icon name={item.icon} active={false} />
+                  </span>
                   {item.label}
                 </span>
               )}
