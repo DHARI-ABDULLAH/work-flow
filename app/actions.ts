@@ -22,11 +22,26 @@ export async function signIn(formData: FormData) {
   redirect("/work");
 }
 
-/** Back to the sign-in screen to choose another role. */
-export async function signOut() {
+/** Back to the role screen to choose another role. The sign-in (Supabase session) stays. */
+export async function switchRole() {
   const cookieStore = await cookies();
   cookieStore.delete(ROLE_COOKIE);
   redirect("/");
+}
+
+/** Signs out of the site: ends the Supabase session and forgets the role. Back to /login. */
+export async function signOut() {
+  const supabase = await getSupabase();
+  if (supabase.ok) {
+    try {
+      await supabase.client.auth.signOut();
+    } catch {
+      // The cookies are removed below either way.
+    }
+  }
+  const cookieStore = await cookies();
+  cookieStore.delete(ROLE_COOKIE);
+  redirect("/login");
 }
 
 export type ResetResult = { ok: true } | { ok: false; message: string };
@@ -36,7 +51,7 @@ export type ResetResult = { ok: true } | { ok: false; message: string };
  * the running status of every unit. The database function reset_demo() does it.
  */
 export async function resetDemo(): Promise<ResetResult> {
-  const supabase = getSupabase();
+  const supabase = await getSupabase();
   if (!supabase.ok) return { ok: false, message: `Database not connected. ${supabase.problem}` };
 
   try {

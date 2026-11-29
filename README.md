@@ -11,7 +11,7 @@ Built with [Claude Code](https://claude.com/claude-code) and the Claude API.
 ## Tech
 
 - Next.js (App Router, TypeScript), Tailwind CSS, PWA manifest
-- Supabase (Postgres, realtime)
+- Supabase (Postgres, realtime, Auth)
 - Vercel, auto-deploy from the `main` branch
 
 ## Setup
@@ -23,7 +23,7 @@ Built with [Claude Code](https://claude.com/claude-code) and the Claude API.
    Run both again whenever `supabase/schema.sql` changes. This also puts the demo
    data back to its starting state. If only `supabase/seed.sql` changed, run just that.
 
-   The **Reset demo data** link on the sign-in screen does the same reset from the app
+   The **Reset demo data** link on the role screen does the same reset from the app
    (after a confirmation). It needs `supabase/seed.sql` to have been run once.
 2. **Environment variables.** Set these in Vercel (Project > Settings > Environment
    Variables) and, for local work, in `.env.local` (copy `.env.example`):
@@ -43,6 +43,42 @@ Built with [Claude Code](https://claude.com/claude-code) and the Claude API.
    npm run dev
    ```
 
+## Sign-in
+
+The site is private: only people who are given the password can use it.
+
+- `/login` is the first page. It signs in with **Supabase Auth, email and password**.
+  There is **one shared account**, made by the owner in the Supabase dashboard. There is
+  no sign-up page and no password reset link.
+- After the login the person chooses a role (Operator, Engineer, Store Keeper) and uses the
+  site as before. **Switch role** goes back to the role screen; **Sign out** ends the login.
+- Every page and the AI route need a session (`proxy.ts` and a check on the server). The AI
+  route refuses a request without one, so nobody can spend the API key without signing in.
+- The data is protected too, not only the pages: row level security lets only the
+  `authenticated` database role read, and only that role can run `perform_action`,
+  `raise_request`, `save_ai_answer` and `reset_demo`. The public anon key alone returns
+  nothing.
+
+**Set it up once** (Supabase dashboard):
+
+1. Run `supabase/schema.sql`, then `supabase/seed.sql` in the SQL Editor (in that order).
+2. **Authentication > Users > Add user > Create new user.** Enter the email and a password
+   of your choice and tick **Auto Confirm User**. Give that email and password to the
+   people who may use the site. Do not put them in the repository.
+3. **Authentication > Sign In / Providers**: keep **Email** on, and turn **Allow new users
+   to sign up** (also written "Enable sign ups") **off**. **Sign-ups must stay disabled**:
+   with them on, anyone who finds the site could create their own account and get in.
+4. Make sure Vercel has `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
+   `ANTHROPIC_API_KEY` for every environment you use (Production, and Preview if you test
+   a branch). No new variable is needed for the sign-in.
+
+To change the password, open the user in the dashboard and set a new one.
+
+## Request numbers
+
+Request numbers are `SR-` and four digits: `SR-0042`, `SR-0101`, the next new one
+`SR-0405`. The search finds a request by `42`, `042`, `0042`, `SR-0042` or `SR0042`, in any case.
+
 ## Pages
 
 The layout is responsive: a top menu on every size (a menu button below 768px), content
@@ -50,7 +86,8 @@ centred up to about 1200px, cards on a phone and tables from 1024px.
 
 | Page          | What it shows                                                                          |
 |---------------|----------------------------------------------------------------------------------------|
-| Sign in       | The app name and three role cards. **Reset demo data** sits under them.                 |
+| Login         | `/login`, the first page: email and password. Nothing else opens without it.            |
+| Role screen   | After the login: the app name and three role cards. **Reset demo data** sits under them. |
 | My work       | Count tiles, search, Status and Priority filters; requests as cards, or a table from 1024px. |
 | New request   | Operator only: tag, what was seen, work type, equipment stopped.                       |
 | Request page  | Status, priority, next step and the one action button; the **request route** (a roadmap of the request built from its events); history; spare part and details. |

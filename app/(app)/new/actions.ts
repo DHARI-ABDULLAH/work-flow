@@ -33,7 +33,7 @@ export async function raiseRequest(input: RaiseInput): Promise<RaiseResult> {
     return { ok: false, message: "Choose whether the equipment is stopped." };
   }
 
-  const supabase = getSupabase();
+  const supabase = await getSupabase();
   if (!supabase.ok) return { ok: false, message: `Database not connected. ${supabase.problem}` };
 
   try {
@@ -44,7 +44,7 @@ export async function raiseRequest(input: RaiseInput): Promise<RaiseResult> {
       p_work_type: input.workType,
       p_equipment_stopped: input.stopped,
     });
-    if (!error && typeof data === "string" && /^R-\d+$/.test(data)) {
+    if (!error && typeof data === "string" && /^SR-\d{4}$/.test(data)) {
       return { ok: true, requestNo: data };
     }
     if (error?.code === "P0001" && error.message) return { ok: false, message: error.message };

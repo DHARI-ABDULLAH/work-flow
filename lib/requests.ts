@@ -17,7 +17,7 @@ async function read<T>(
   what: string,
   query: (client: SupabaseClient) => PromiseLike<{ data: unknown; error: unknown }>,
 ): Promise<Result<T>> {
-  const supabase = getSupabase();
+  const supabase = await getSupabase();
   if (!supabase.ok) return { ok: false, title: "Database not connected.", detail: supabase.problem };
   try {
     const { data, error } = await query(supabase.client);

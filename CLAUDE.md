@@ -47,7 +47,12 @@ Problems it solves:
 | Engineer | Maintenance | Accept, inspect, request a spare part, confirm part received at site, start repair, record repair complete |
 | Store Keeper | Store    | Reserve stock, mark not in stock, order from supplier with expected date, supplier delivery received, mark as sent |
 
-- Sign-in: one screen with three buttons. No passwords.
+- Site sign-in: `/login` with Supabase Auth, email and password. One shared account that
+  the owner creates in the Supabase dashboard; the password is never written in the repo,
+  a file or a message, and sign-ups stay disabled. Without a session nothing opens: every
+  page and the AI route redirect or refuse, and the database answers only the
+  `authenticated` role (the public anon key alone reads nothing).
+- Role sign-in: after the site sign-in, one screen with three role buttons. No passwords.
 - Everyone can read every request. Each role only sees the action button for its own step.
 - A request with no spare part never appears in the Store Keeper's list.
 - Enforce permissions in the database/server as well as in the UI.
@@ -139,8 +144,9 @@ Source file: `data/Work_Flow_Requests.xlsx` (the owner adds it to the repo).
 - Next service is calculated as last service + service interval. The typed "Next
   Service" column of the Equipment sheet is not used (it does not always follow that
   rule). A unit with no last service has had no service in the 12 months of history.
-- Request numbers look like `R-405`. The next new number is one above the highest
-  existing number. `R-042` is the live demo request and sits outside the sequence:
+- Request numbers look like `SR-0405` (SR- and four digits, zero padded). The next new
+  number is one above the highest existing number. `SR-0042` is the live demo request and
+  sits outside the sequence:
   ignore it when finding the highest number and never reuse it.
 - New request defaults: Status Pending, Action By MAINTENANCE, Request Date and
   Last Update today, part fields empty, Remarks "NEW REQUEST - WAITING MAINTENANCE".
@@ -149,18 +155,19 @@ Source file: `data/Work_Flow_Requests.xlsx` (the owner adds it to the repo).
 - Dates are shown as dd-Mon-yyyy (26-Nov-2026). All dates and times are Kuwait time
   (Asia/Kuwait), not UTC.
 - Provide a seed script and a "Reset demo" control that restores the seed data. The
-  control is on the sign-in screen, asks for a confirmation, and calls `reset_demo()`.
+  control is on the role screen (after the login), asks for a confirmation, and calls `reset_demo()`.
 
 Demo story that must stay true: Export Crude Pump P-204 has four
-"PUMP MECHANICAL SEAL LEAK" requests in 12 months (R-101, R-138, R-209, R-042), service
-every 6 months, spare part S-17. R-042 is open: equipment stopped, part READY AT STORE,
+"PUMP MECHANICAL SEAL LEAK" requests in 12 months (SR-0101, SR-0138, SR-0209, SR-0042), service
+every 6 months, spare part S-17. SR-0042 is open: equipment stopped, part READY AT STORE,
 Action By STORE, priority HIGH.
 
 ## 8. Pages (top menu per role)
 
 | Page          | Content                                                              | Operator | Engineer | Store Keeper |
 |---------------|----------------------------------------------------------------------|----------|----------|---------|
-| Sign in       | Three role buttons                                                   | yes      | yes      | yes     |
+| Login         | `/login`: email and password (the shared account), first page    | yes      | yes      | yes     |
+| Role screen   | Three role buttons, after the login; "Reset demo data" under them     | yes      | yes      | yes     |
 | My work       | Count tiles (tap to filter), search box, request cards, filter by status and priority | yes | yes | yes |
 | New request   | Tag, what was seen, work type, equipment stopped                     | yes      | no       | no      |
 | Request page  | Status, priority, next step, part status, the request route (a roadmap built from the events: Raised, Accepted, Inspected, Spare part, Repair, Done), history, one action button | yes      | yes      | with part only |
@@ -202,7 +209,7 @@ JSON shape:
 
 ```json
 {"recommendations": [{"title": "", "priority": "CRITICAL|HIGH|MEDIUM|LOW",
-  "action": "", "reason": "", "evidence": ["R-101"], "confidence": "high|medium|low"}]}
+  "action": "", "reason": "", "evidence": ["SR-0101"], "confidence": "high|medium|low"}]}
 ```
 
 ## 10. Design
@@ -230,7 +237,7 @@ not by colour. App name in the header: "Work Flow".
 ## 11. Tech
 
 - Next.js (App Router, TypeScript), Tailwind CSS, PWA manifest
-- Supabase (Postgres, realtime) for data
+- Supabase (Postgres, realtime, Auth) for data and the sign-in
 - Vercel for hosting, auto-deploy from the main branch
 - Environment variables: `ANTHROPIC_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -243,18 +250,18 @@ Commit and push at the end of each phase. Tell the owner what to test on the pho
 1. Foundation: project, deploy, database tables, seed data, sign-in with three roles.
    Done when the link opens on a phone and shows the three roles.
 2. Requests: My work with count tiles and filters, request page.
-   Done when R-042 shows the same information from every role.
+   Done when SR-0042 shows the same information from every role.
 3. Actions: one action button per step, permissions, stock effects, priority, events.
    Done when the Store Keeper presses "Mark as sent" on one phone and the Operator sees
    it change on another.
 4. AI advisor and equipment page.
-   Done when P-204 gives different advice per role and names R-101, R-138, R-209, R-042.
+   Done when P-204 gives different advice per role and names SR-0101, SR-0138, SR-0209, SR-0042.
 5. Only if time is left, in this order: Reset demo, New request, Stock page.
 6. README, final checks. No new features.
 
 ## 13. Demo scenario (must work end to end)
 
-1. Operator opens R-042: Export Crude Pump P-204 stopped, part ready at the Store.
+1. Operator opens SR-0042: Export Crude Pump P-204 stopped, part ready at the Store.
 2. Store Keeper presses "Mark as sent".
 3. Operator sees "PART ON THE WAY TO SITE"; next step is with the Engineer.
 4. Engineer opens P-204 and runs the AI analysis: seal leak repeated four times,

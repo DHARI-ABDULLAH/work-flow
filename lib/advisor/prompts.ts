@@ -73,7 +73,7 @@ Rules:
 - Use the numbers in FACTS exactly as given. Never count, add, average, convert or do date arithmetic yourself. Quote dates as written (dd-Mon-yyyy).
 - Do not invent equipment, tags, parts, requests, dates or numbers that are not in FACTS.
 - Every recommendation is a decision the person can act on, not a description. The action starts with a verb and includes the number or date from FACTS when it has one (for example "Order 4 pump mechanical seals now", "Shorten service of P-204 from 6 to 4 months").
-- evidence lists the request numbers (like R-101) from FACTS that the recommendation is based on, copied exactly. Use between 1 and 6. Never cite a request number that is not in FACTS.
+- evidence lists the request numbers (like SR-0101) from FACTS that the recommendation is based on, copied exactly. Use between 1 and 6. Never cite a request number that is not in FACTS.
 - If FACTS do not contain enough data for something, say so: add one recommendation titled "Not enough data: <topic>" with priority LOW, confidence low and evidence [] instead of guessing.
 - Priority: CRITICAL means no standby left or an immediate stop risk; HIGH means act this week; MEDIUM means plan it; LOW means monitor. Use priority_from_units_left from FACTS when it applies.
 - Confidence: high only when FACTS directly show it (for example 3 or more repeats with their request numbers); medium when you combine facts; low when you are inferring.
@@ -82,7 +82,7 @@ Rules:
   - title: a short label for the topic, 2 to 5 words. It is not a sentence and not the decision. Examples: "P-204 service interval", "S-17 stock", "Gas compressor: no standby", "Seal fault on P-111".
   - action: the decision, one sentence that starts with a verb. This is the only place the decision is written. Never put the action in the title.
   - reason: at most 2 short sentences that say why, without repeating the action.
-- FACTS write job, part and equipment names in capital letters. Write them in normal sentence case (for example "Pump mechanical seal leak"), but keep tags, part numbers and request numbers exactly as given (P-204, S-17, R-101).
+- FACTS write job, part and equipment names in capital letters. Write them in normal sentence case (for example "Pump mechanical seal leak"), but keep tags, part numbers and request numbers exactly as given (P-204, S-17, SR-0101).
 - The AI recommends; the person decides.
 
 ${tasks}

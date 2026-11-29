@@ -307,7 +307,7 @@ const NOTES = {
 };
 
 function evidenceOf(facts: Record<string, unknown>): Set<string> {
-  return new Set(JSON.stringify(facts).match(/R-\d+/g) ?? []);
+  return new Set(JSON.stringify(facts).match(/SR-\d{4}/g) ?? []);
 }
 
 // ---------------------------------------------------------------------------

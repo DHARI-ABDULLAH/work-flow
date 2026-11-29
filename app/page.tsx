@@ -1,15 +1,54 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { BrandHeader } from "@/components/BrandHeader";
+import { Skeleton } from "@/components/Card";
+import { SignOutButton } from "@/components/SiteHeader";
+import { getUser } from "@/lib/auth";
 import { Chevron } from "@/components/Chevron";
 import { ResetDemo } from "@/components/ResetDemo";
 import { RoleIcon } from "@/components/RoleIcon";
 import { CONTAINER } from "@/components/layout";
 import { ROLES } from "@/lib/roles";
-import { signIn } from "./actions";
+import { signIn, signOut } from "./actions";
 
-export default function SignInPage() {
+/** The role screen: where a signed-in person chooses Operator, Engineer or Store Keeper. */
+export default function RolePage() {
+  return (
+    <Suspense fallback={<RoleFallback />}>
+      <RoleScreen />
+    </Suspense>
+  );
+}
+
+function RoleFallback() {
   return (
     <>
       <BrandHeader />
+      <main className={`${CONTAINER} flex flex-1 flex-col py-10 md:py-16`}>
+        <div role="status" aria-label="Loading" className="mx-auto w-full max-w-4xl">
+          <Skeleton className="mx-auto h-10 w-56" />
+          <div className="mt-14 grid gap-3 md:grid-cols-3 md:gap-5">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-24 rounded-2xl md:h-56" />
+            ))}
+          </div>
+        </div>
+      </main>
+    </>
+  );
+}
+
+async function RoleScreen() {
+  // Checked here too, not only in the proxy: no role cards without a signed-in session.
+  if (!(await getUser())) redirect("/login");
+
+  return (
+    <>
+      <BrandHeader>
+        <form action={signOut}>
+          <SignOutButton />
+        </form>
+      </BrandHeader>
       <main className={`${CONTAINER} flex flex-1 flex-col py-10 md:py-16`}>
         <div className="text-center">
           <h1 className="text-3xl font-semibold tracking-tight text-navy md:text-5xl">Work Flow</h1>

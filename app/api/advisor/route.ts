@@ -9,6 +9,7 @@ import type { Advice, AdviceResponse } from "@/lib/advisor/types";
 import { checkAdvice } from "@/lib/advisor/validate";
 import { todayInKuwait } from "@/lib/format";
 import { getSavedAdvice } from "@/lib/requests";
+import { getUser } from "@/lib/auth";
 import { getRole } from "@/lib/session";
 import { getSupabase } from "@/lib/supabase";
 
@@ -35,8 +36,11 @@ function fail(status: number, message: string) {
  * answer is checked and saved in ai_answers. ANTHROPIC_API_KEY stays on the server.
  */
 export async function POST(request: Request) {
+  // No valid session, no answer: nobody can spend the API key without signing in.
+  // (The proxy refuses it first; this check does not depend on the proxy.)
+  if (!(await getUser())) return fail(401, "You are signed out. Sign in again.");
   const role = await getRole();
-  if (!role) return fail(401, "You are signed out. Sign in again.");
+  if (!role) return fail(401, "Choose your role again.");
 
   let body: { scope?: unknown; unit?: unknown } = {};
   try {
@@ -57,7 +61,7 @@ export async function POST(request: Request) {
       "The AI advisor is not set up: ANTHROPIC_API_KEY is missing on the server. Add it in Vercel (Production) and redeploy.",
     );
   }
-  const supabase = getSupabase();
+  const supabase = await getSupabase();
   if (!supabase.ok) return fail(503, `Database not connected. ${supabase.problem}`);
 
   // A double tap, or someone hammering the button, does not pay for two answers.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent } from "react";
-import { getSupabase } from "./supabase";
+import { getBrowserSupabase } from "./supabase";
 
 /** How often to re-read while the realtime connection is not up. */
 const FALLBACK_POLL_MS = 4000;
@@ -19,7 +19,7 @@ export function useLive(name: string, tables: readonly string[], refresh: () => 
   const tableList = tables.join(",");
 
   useEffect(() => {
-    const supabase = getSupabase();
+    const supabase = getBrowserSupabase();
     if (!supabase.ok) return;
     const client = supabase.client;
 

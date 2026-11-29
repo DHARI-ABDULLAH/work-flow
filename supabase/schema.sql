@@ -1,7 +1,8 @@
 -- Work Flow - database schema (demo data only, not real plant data)
 --
 -- How to run: Supabase dashboard > SQL Editor > paste this whole file > Run.
--- Then run supabase/seed.sql the same way.
+-- Then run supabase/seed.sql the same way. (Sign-in itself is set up in the
+-- dashboard under Authentication: see the README.)
 --
 -- This file can be run again at any time. It DROPS and recreates the Work Flow
 -- tables, so run supabase/seed.sql after it to put the demo data back.
@@ -73,7 +74,7 @@ create table public.spare_parts (
 -- data/Work_Flow_Requests.xlsx. Priority is not stored: see the view below.
 -- ---------------------------------------------------------------------------
 create table public.requests (
-  request_no        text primary key check (request_no ~ '^R-[0-9]+$'),
+  request_no        text primary key check (request_no ~ '^SR-[0-9]{4}$'),
   request_date      date not null default public.today(),
   work_description  text not null,
   equipment_type    text not null
@@ -449,7 +450,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- raise_request: the Operator raises a new request. The database generates
--- the number: one above the highest existing number. R-042 is the live demo
+-- the number: SR- and four digits, one above the highest existing number. SR-0042 is the live demo
 -- request and sits outside the sequence, so it is ignored and never reused.
 -- ---------------------------------------------------------------------------
 create function public.raise_request(
@@ -496,14 +497,14 @@ begin
 
   -- One request number at a time, even when two phones save together.
   perform pg_advisory_xact_lock(hashtext('work_flow.request_no'));
-  select coalesce(max(substring(request_no from 3)::integer), 0) + 1
+  select coalesce(max(substring(request_no from 4)::integer), 0) + 1
     into v_next
     from public.requests
-   where request_no <> 'R-042';
+   where request_no <> 'SR-0042';
   if v_next = 42 then
     v_next := 43;
   end if;
-  v_no := 'R-' || lpad(v_next::text, 3, '0');
+  v_no := 'SR-' || lpad(v_next::text, 4, '0');
 
   insert into public.requests (
     request_no, request_date, work_description, equipment_type, equipment, unit, tag_no,
@@ -580,10 +581,12 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- Row level security.
--- The app signs in with role buttons (no passwords), so every visitor is the
--- "anon" database role. Every table is readable and nothing is writable
--- directly. The only write paths are raise_request(), perform_action() and
--- save_ai_answer() above, which check what they are given before they write.
+-- The site needs a sign-in (Supabase Auth, email and password, one shared
+-- account made by the owner). Everything below is for the "authenticated" role
+-- only, so the public anon key alone reads nothing and calls nothing.
+-- Nothing is writable directly: the only write paths are raise_request(),
+-- perform_action(), save_ai_answer() above and reset_demo() (in seed.sql),
+-- which check what they are given before they write.
 -- ---------------------------------------------------------------------------
 alter table public.equipment   enable row level security;
 alter table public.spare_parts enable row level security;
@@ -591,36 +594,44 @@ alter table public.requests    enable row level security;
 alter table public.events      enable row level security;
 alter table public.ai_answers  enable row level security;
 
-create policy "Everyone can read equipment"
-  on public.equipment for select to anon, authenticated using (true);
-create policy "Everyone can read spare parts"
-  on public.spare_parts for select to anon, authenticated using (true);
-create policy "Everyone can read requests"
-  on public.requests for select to anon, authenticated using (true);
-create policy "Everyone can read events"
-  on public.events for select to anon, authenticated using (true);
-create policy "Everyone can read saved AI answers"
-  on public.ai_answers for select to anon, authenticated using (true);
+create policy "Signed-in users can read equipment"
+  on public.equipment for select to authenticated using (true);
+create policy "Signed-in users can read spare parts"
+  on public.spare_parts for select to authenticated using (true);
+create policy "Signed-in users can read requests"
+  on public.requests for select to authenticated using (true);
+create policy "Signed-in users can read events"
+  on public.events for select to authenticated using (true);
+create policy "Signed-in users can read saved AI answers"
+  on public.ai_answers for select to authenticated using (true);
 
--- Read-only grants. The project grants full API access to new tables
--- automatically, so take that back and leave only SELECT.
+-- Table grants. The project grants full API access to new tables automatically,
+-- so take it all back, then give SELECT to the signed-in role only.
 revoke all on public.equipment, public.spare_parts, public.requests,
               public.events, public.ai_answers, public.requests_with_priority
-  from anon, authenticated;
+  from public, anon, authenticated;
 grant select on public.equipment, public.spare_parts, public.requests,
                 public.events, public.ai_answers, public.requests_with_priority
-  to anon, authenticated;
+  to authenticated;
 
-revoke all on function public.perform_action(text, text, text, text, date, text) from public;
-grant execute on function public.perform_action(text, text, text, text, date, text)
-  to anon, authenticated;
+-- Function grants. A new function is executable by everyone (and by anon, through
+-- the project's default grants) until it is revoked, so revoke first, then grant
+-- to the signed-in role only.
+revoke all on function public.perform_action(text, text, text, text, date, text)
+  from public, anon, authenticated;
+grant execute on function public.perform_action(text, text, text, text, date, text) to authenticated;
 
-revoke all on function public.save_ai_answer(text, text, jsonb) from public;
-grant execute on function public.save_ai_answer(text, text, jsonb) to anon, authenticated;
+revoke all on function public.save_ai_answer(text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.save_ai_answer(text, text, jsonb) to authenticated;
 
-revoke all on function public.raise_request(text, text, text, text, text) from public;
-grant execute on function public.raise_request(text, text, text, text, text)
-  to anon, authenticated;
+revoke all on function public.raise_request(text, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.raise_request(text, text, text, text, text) to authenticated;
+
+-- The helpers the view uses (the view runs as the person who reads it).
+revoke all on function public.today() from public, anon, authenticated;
+grant execute on function public.today() to authenticated;
+revoke all on function public.request_step(public.requests) from public, anon, authenticated;
+grant execute on function public.request_step(public.requests) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Realtime: one phone sees the change another phone made.

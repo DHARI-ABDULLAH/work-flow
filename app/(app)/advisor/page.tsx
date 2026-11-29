@@ -53,7 +53,7 @@ async function Advisor() {
 
   // The saved answer is shown first; the button asks for a new one. The numbers that
   // the AI will be given are counted now, so the page can show them.
-  const supabase = getSupabase();
+  const supabase = await getSupabase();
   const [saved, loaded] = await Promise.all([
     getSavedAdvice(role.id, null),
     supabase.ok ? loadAdvisorInput(supabase.client, todayInKuwait()) : Promise.resolve(null),

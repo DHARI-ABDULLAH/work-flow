@@ -104,6 +104,14 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
+/**
+ * The times below were first worked out from the earlier form of the number (letter R, a dash,
+ * three digits). The numbers are now "SR-0096"; this keeps the same key, so the history of every request keeps its times.
+ */
+function legacyKey(requestNo: string): string {
+  return `R-${String(Number(requestNo.replace(/\D/g, ""))).padStart(3, "0")}`;
+}
+
 function plusDays(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
@@ -132,7 +140,7 @@ function schedule(requestNo: string, from: string, to: string, count: number): {
     const position = seen.get(day) ?? 0;
     seen.set(day, position + 1);
     const spacing = Math.floor(420 / size);
-    const jitter = hash(`${requestNo}:${index}`) % Math.max(1, Math.min(30, spacing - 5));
+    const jitter = hash(`${legacyKey(requestNo)}:${index}`) % Math.max(1, Math.min(30, spacing - 5));
     slots.push({ date: plusDays(from, day), minutes: 8 * 60 + 30 + position * spacing + jitter });
   });
   return slots;

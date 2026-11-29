@@ -26,7 +26,7 @@ export async function performAction(input: ActionInput): Promise<ActionResult> {
   if (!role) return { ok: false, message: "You are signed out. Sign in again." };
 
   const requestNo = String(input.requestNo ?? "").trim().toUpperCase();
-  if (!/^R-\d+$/.test(requestNo)) return { ok: false, message: "This is not a request number." };
+  if (!/^SR-\d{4}$/.test(requestNo)) return { ok: false, message: "This is not a request number." };
   if (!ACTION_IDS.includes(input.action)) return { ok: false, message: "Unknown action." };
 
   const note = input.note?.trim().slice(0, 300) || null;
@@ -37,7 +37,7 @@ export async function performAction(input: ActionInput): Promise<ActionResult> {
   }
   if (partNo && !/^S-\d+$/.test(partNo)) return { ok: false, message: "Choose a spare part from the list." };
 
-  const supabase = getSupabase();
+  const supabase = await getSupabase();
   if (!supabase.ok) return { ok: false, message: `Database not connected. ${supabase.problem}` };
 
   try {

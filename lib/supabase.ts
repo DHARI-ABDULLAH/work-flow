@@ -1,6 +1,10 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient, createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const URL_NAME = "NEXT_PUBLIC_SUPABASE_URL";
+
+/** The session cookie travels only over https on the live site. */
+export const COOKIE_OPTIONS = { secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/" };
 const KEY_NAME = "NEXT_PUBLIC_SUPABASE_ANON_KEY";
 
 export type SupabaseResult =
@@ -25,22 +29,73 @@ function isSecretKey(key: string): boolean {
 }
 
 /**
- * Supabase client built from the public environment variables.
+ * Supabase client for the person who is signed in.
  *
- * Works on the server and in the browser (both variables are public).
+ * The data is readable only by the signed-in ("authenticated") role, so every
+ * read and every call must carry the session. The session lives in cookies:
+ *  - in the browser one shared client reads it (one realtime connection too);
+ *  - on the server the client reads it from the request cookies.
+ *
  * Never throws. When the variables are missing or wrong it returns the problem
  * in plain words, so a page can show it instead of crashing. The message names
  * the variable but never contains its value.
  */
-export function getSupabase(): SupabaseResult {
-  // In the browser one client is shared, so there is one realtime connection.
-  if (typeof window !== "undefined") return (browserResult ??= createSupabase());
-  return createSupabase();
+export async function getSupabase(): Promise<SupabaseResult> {
+  if (typeof window !== "undefined") return getBrowserSupabase();
+
+  const env = readEnv();
+  if (!env.ok) return env;
+  // Read the cookies outside the try: while a page is being prerendered Next.js stops it here
+  // on purpose (the page needs the signed-in person), and that must not be caught.
+  const { cookies } = await import("next/headers");
+  const cookieStore = await cookies();
+  // The session check reads the clock (token expiry): this render is for one request only.
+  const { connection } = await import("next/server");
+  await connection();
+  try {
+    return {
+      ok: true,
+      client: createServerClient(env.url, env.key, {
+        cookieOptions: COOKIE_OPTIONS,
+        cookies: {
+          getAll: () => cookieStore.getAll(),
+          setAll: (list) => {
+            // A Server Component cannot set cookies. The proxy refreshes the session instead.
+            try {
+              for (const { name, value, options } of list) cookieStore.set(name, value, options);
+            } catch {
+              /* read-only context */
+            }
+          },
+        },
+      }),
+    };
+  } catch (error) {
+    console.error("Supabase client could not be created:", error instanceof Error ? error.name : "error");
+    return { ok: false, problem: `The Supabase client could not be created. Check ${URL_NAME} and ${KEY_NAME}.` };
+  }
+}
+
+/** The one client of the browser (it follows the session cookies). */
+export function getBrowserSupabase(): SupabaseResult {
+  return (browserResult ??= createBrowser());
 }
 
 let browserResult: SupabaseResult | undefined;
 
-function createSupabase(): SupabaseResult {
+function createBrowser(): SupabaseResult {
+  const env = readEnv();
+  if (!env.ok) return env;
+  try {
+    return { ok: true, client: createBrowserClient(env.url, env.key, { cookieOptions: COOKIE_OPTIONS }) };
+  } catch (error) {
+    console.error("Supabase client could not be created:", error instanceof Error ? error.name : "error");
+    return { ok: false, problem: `The Supabase client could not be created. Check ${URL_NAME} and ${KEY_NAME}.` };
+  }
+}
+
+/** The project URL and the public (anon) key, checked. Used by the client, the server and the proxy. */
+export function readEnv(): { ok: true; url: string; key: string } | { ok: false; problem: string } {
   const rawUrl = clean(process.env.NEXT_PUBLIC_SUPABASE_URL);
   const key = clean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
@@ -79,13 +134,8 @@ function createSupabase(): SupabaseResult {
     };
   }
 
-  try {
-    // Only the origin: a pasted path such as /rest/v1 would break every request.
-    return { ok: true, client: createClient(url.origin, key, { auth: { persistSession: false } }) };
-  } catch (error) {
-    console.error("Supabase client could not be created:", error instanceof Error ? error.name : "error");
-    return { ok: false, problem: `The Supabase client could not be created. Check ${URL_NAME} and ${KEY_NAME}.` };
-  }
+  // Only the origin: a pasted path such as /rest/v1 would break every request.
+  return { ok: true, url: url.origin, key };
 }
 
 type QueryError = { message?: string; code?: string; hint?: string | null };

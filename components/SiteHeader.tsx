@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { signOut } from "@/app/actions";
+import { signOut, switchRole } from "@/app/actions";
 import { CONTAINER } from "@/components/layout";
 import type { NavItem } from "@/lib/nav";
 
@@ -34,7 +34,7 @@ export function SiteHeader({ roleName, items }: { roleName: string; items: NavIt
       }}
     >
       <div className={`${CONTAINER} flex min-h-14 items-center justify-between gap-3`}>
-        <div className="flex min-w-0 items-center gap-6">
+        <div className="flex min-w-0 items-center gap-4 lg:gap-6">
           <Link
             href="/work"
             className={`inline-flex min-h-11 items-center rounded-md text-lg font-semibold tracking-tight whitespace-nowrap ${FOCUS}`}
@@ -51,7 +51,7 @@ export function SiteHeader({ roleName, items }: { roleName: string; items: NavIt
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      className={`relative inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors ${FOCUS} ${
+                      className={`relative inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium whitespace-nowrap transition-colors lg:px-3 ${FOCUS} ${
                         active ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
                       }`}
                     >
@@ -59,7 +59,7 @@ export function SiteHeader({ roleName, items }: { roleName: string; items: NavIt
                       {active ? (
                         <span
                           aria-hidden="true"
-                          className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-white"
+                          className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-white lg:inset-x-3"
                         />
                       ) : null}
                     </Link>
@@ -70,10 +70,13 @@ export function SiteHeader({ roleName, items }: { roleName: string; items: NavIt
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-sm">{roleName}</span>
-          <form action={signOut} className="hidden md:block">
+        <div className="flex shrink-0 items-center gap-2 lg:gap-3">
+          <span className="text-sm whitespace-nowrap">{roleName}</span>
+          <form action={switchRole} className="hidden md:block">
             <SwitchRoleButton />
+          </form>
+          <form action={signOut} className="hidden md:block">
+            <SignOutButton />
           </form>
           <button
             type="button"
@@ -122,9 +125,14 @@ export function SiteHeader({ roleName, items }: { roleName: string; items: NavIt
                 );
               })}
             </ul>
-            <form action={signOut} className="mt-2 border-t border-white/15 px-3 pt-3 pb-2">
-              <SwitchRoleButton />
-            </form>
+            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-white/15 px-3 pt-3 pb-2">
+              <form action={switchRole}>
+                <SwitchRoleButton />
+              </form>
+              <form action={signOut}>
+                <SignOutButton />
+              </form>
+            </div>
           </nav>
         </div>
       ) : null}
@@ -152,6 +160,18 @@ function SwitchRoleButton() {
         <path d="M16 13H5M8 10l-3 3 3 3" />
       </svg>
       Switch role
+    </button>
+  );
+}
+
+/** Ends the sign-in (not only the role). Quieter than "Switch role". */
+export function SignOutButton() {
+  return (
+    <button
+      type="submit"
+      className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-white/85 transition-colors hover:bg-white/10 hover:text-white active:bg-white/15 ${FOCUS}`}
+    >
+      Sign out
     </button>
   );
 }

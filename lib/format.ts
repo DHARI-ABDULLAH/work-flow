@@ -68,7 +68,7 @@ export function splitPart(value: string | null | undefined): { partNo: string; p
   return { partNo: partNo.trim(), partName: rest.join(" ").trim() };
 }
 
-/** "R-042" -> 42, for sorting. */
+/** "SR-0042" -> 42, for sorting. */
 export function requestNumber(requestNo: string): number {
   return Number(requestNo.replace(/\D/g, "")) || 0;
 }

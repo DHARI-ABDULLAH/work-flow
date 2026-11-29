@@ -27,8 +27,8 @@ async function LoadRequest({
   const { requestNo: raw } = await params;
   const justRaised = (await searchParams).raised === "1";
   const requestNo = decodeURIComponent(raw).trim().toUpperCase();
-  if (!/^R-\d+$/.test(requestNo)) {
-    return <Notice title="This is not a request number." detail="Request numbers look like R-405." />;
+  if (!/^SR-\d{4}$/.test(requestNo)) {
+    return <Notice title="This is not a request number." detail="Request numbers look like SR-0405." />;
   }
 
   const [request, events, parts] = await Promise.all([

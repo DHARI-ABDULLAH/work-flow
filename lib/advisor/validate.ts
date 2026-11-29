@@ -73,7 +73,7 @@ export function readSavedAdvice(value: unknown): Advice | null {
       reason: clip(raw.reason, 600),
       priority: PRIORITIES.includes(raw.priority as Priority) ? (raw.priority as Priority) : "MEDIUM",
       confidence: CONFIDENCES.includes(raw.confidence as Confidence) ? (raw.confidence as Confidence) : "low",
-      evidence: Array.isArray(raw.evidence) ? raw.evidence.filter((no): no is string => typeof no === "string" && /^R-\d+$/.test(no)) : [],
+      evidence: Array.isArray(raw.evidence) ? raw.evidence.filter((no): no is string => typeof no === "string" && /^SR-\d{4}$/.test(no)) : [],
     });
   }
   return { recommendations, meta: record.meta };
