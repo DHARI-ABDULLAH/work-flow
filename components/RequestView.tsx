@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { performAction } from "@/app/(app)/requests/actions";
 import { Card, Notice, SectionSkeleton, Skeleton } from "@/components/Card";
+import { RequestRoute } from "@/components/RequestRoute";
 import { PriorityChip, StatusChip } from "@/components/Chips";
 import { actionFor, type ActionSpec } from "@/lib/actions";
 import { formatDate, formatDateTime, sentenceCase, splitPart, todayInKuwait } from "@/lib/format";
@@ -11,6 +12,7 @@ import { useLive } from "@/lib/live";
 import { getRequest, listEvents, listParts } from "@/lib/requests";
 import type { RoleId } from "@/lib/roles";
 import type { EventRow, PartRow, PartStatus, RequestRow } from "@/lib/types";
+import { buildRoute } from "@/lib/route";
 import { DEPARTMENT_LABEL, isOpen, priorityReason } from "@/lib/work";
 
 /** events and parts are null until they have been read. */
@@ -65,46 +67,56 @@ export function RequestView({
   }
 
   return (
-    <>
-      {justRaised ? (
-        <Card label="Request raised">
-          <p className="mt-1 text-4xl leading-tight font-medium text-navy tabular-nums">
-            {r.request_no}
-          </p>
-          <p className="mt-1 text-base text-muted">Use this number to follow the request.</p>
-        </Card>
-      ) : null}
-      <Summary request={r} />
-      <NextStep request={r}>
-        {data.parts === null && r.spare_part ? (
-          // The action depends on the stock: wait for it instead of offering the wrong button.
-          <div role="status" aria-label="Loading the next action" className="mt-4">
-            <Skeleton className="h-12 w-full rounded-xl" />
-          </div>
+    // From 1024px two columns: the story of the request on the left, the part and the facts on the right.
+    <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        {justRaised ? (
+          <Card label="Request raised">
+            <p className="mt-1 text-4xl leading-tight font-medium text-navy tabular-nums">{r.request_no}</p>
+            <p className="mt-1 text-base text-muted">Use this number to follow the request.</p>
+          </Card>
+        ) : null}
+        <Summary request={r} />
+        <NextStep request={r}>
+          {data.parts === null && r.spare_part ? (
+            // The action depends on the stock: wait for it instead of offering the wrong button.
+            <div role="status" aria-label="Loading the next action" className="mt-4">
+              <Skeleton className="h-12 w-full rounded-xl" />
+            </div>
+          ) : (
+            <ActionPanel
+              key={r.step}
+              spec={actionFor(roleId, r, part)}
+              request={r}
+              parts={data.parts ?? []}
+              onDone={refresh}
+            />
+          )}
+        </NextStep>
+        {data.events === null ? (
+          <>
+            <SectionSkeleton label="Request route" rows={3} failed={eventsFailed} />
+            <SectionSkeleton label="History" rows={3} failed={eventsFailed} />
+          </>
         ) : (
-          <ActionPanel
-            key={r.step}
-            spec={actionFor(roleId, r, part)}
-            request={r}
-            parts={data.parts ?? []}
-            onDone={refresh}
-          />
+          <>
+            <RequestRoute route={buildRoute(r, data.events)} />
+            <History events={data.events} />
+          </>
         )}
-      </NextStep>
-      {r.spare_part ? (
-        <SparePart
-          request={r}
-          stock={roleId === "store_keeper" ? part : null}
-          stockHref={roleId !== "operator" && partNo ? `/stock/${partNo}` : undefined}
-        />
-      ) : null}
-      <Details request={r} historyHref={roleId !== "store_keeper" ? `/equipment/${r.unit}` : undefined} />
-      {data.events === null ? (
-        <SectionSkeleton label="History" rows={3} failed={eventsFailed} />
-      ) : (
-        <History events={data.events} />
-      )}
-    </>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        {r.spare_part ? (
+          <SparePart
+            request={r}
+            stock={roleId === "store_keeper" ? part : null}
+            stockHref={roleId !== "operator" && partNo ? `/stock/${partNo}` : undefined}
+          />
+        ) : null}
+        <Details request={r} historyHref={roleId !== "store_keeper" ? `/equipment/${r.unit}` : undefined} />
+      </div>
+    </div>
   );
 }
 
