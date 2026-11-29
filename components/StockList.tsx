@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Chevron } from "@/components/Chevron";
 import { Skeleton } from "@/components/Card";
@@ -78,22 +79,29 @@ export function StockList({
 
   return (
     <>
-      <SearchBox value={query} onChange={setQuery} placeholder="Search part, request or equipment" />
-
-      <Segments
-        label="Show"
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: "all", label: "All", count: counts.all },
-          { value: "below", label: "Below minimum", count: counts.below },
-          { value: "reserved", label: "Reserved", count: counts.reserved },
-          { value: "order", label: "On order", count: counts.order },
-        ]}
-      />
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
+        <div className="md:flex-1">
+          <SearchBox value={query} onChange={setQuery} placeholder="Search part, request or equipment" />
+        </div>
+        <div className="md:w-[30rem]">
+          <Segments
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All", count: counts.all },
+              { value: "below", label: "Below minimum", count: counts.below },
+              { value: "reserved", label: "Reserved", count: counts.reserved },
+              { value: "order", label: "On order", count: counts.order },
+            ]}
+          />
+        </div>
+      </div>
 
       <p aria-live="polite" className="text-sm text-muted">
-        {filter === "all" && !searching ? `${parts.length} parts` : `${visible.length} of ${parts.length} parts`}
+        {filter === "all" && !searching
+          ? `${parts.length} parts`
+          : `${visible.length} of ${parts.length} parts`}
         {searching ? ` for “${query.trim()}”` : ""}
       </p>
 
@@ -112,13 +120,16 @@ export function StockList({
               : "No parts match this filter."}
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {visible.map((entry) => (
-            <li key={entry.item.part_no}>
-              <PartCard part={entry.item} hint={searching ? requestHint(entry, terms) : null} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid gap-3 md:grid-cols-2 md:gap-4 lg:hidden">
+            {visible.map((entry) => (
+              <li key={entry.item.part_no} className="flex">
+                <PartCard part={entry.item} hint={searching ? requestHint(entry, terms) : null} />
+              </li>
+            ))}
+          </ul>
+          <PartTable entries={visible} hint={(entry) => (searching ? requestHint(entry, terms) : null)} />
+        </>
       )}
 
       <p className="text-sm text-muted">Below minimum means fewer in store than the minimum stock.</p>
@@ -129,7 +140,9 @@ export function StockList({
 /** When a part was found through its requests, say which ones, so the match is clear. */
 function requestHint(entry: StockEntry, terms: string[]): string | null {
   const matched = entry.related.filter((request) =>
-    [request.request_no, request.tag_no, request.unit, request.equipment].some((text) => matchesAnyTerm(text, terms)),
+    [request.request_no, request.tag_no, request.unit, request.equipment].some((text) =>
+      matchesAnyTerm(text, terms),
+    ),
   );
   if (matched.length === 0) return null;
   const shown = matched.slice(0, 3).map((request) => `${request.request_no} · ${request.tag_no}`);
@@ -137,11 +150,84 @@ function requestHint(entry: StockEntry, terms: string[]): string | null {
   return `Requests ${shown.join(", ")}${more > 0 ? ` +${more} more` : ""}`;
 }
 
+/** The whole table: from 1024px wide. Every row opens its part. */
+function PartTable({ entries, hint }: { entries: StockEntry[]; hint: (entry: StockEntry) => string | null }) {
+  const router = useRouter();
+  const number = "px-4 py-3.5 text-right tabular-nums";
+  return (
+    <div className="hidden overflow-hidden rounded-2xl border border-line bg-card lg:block">
+      <table className="w-full table-fixed border-collapse text-left text-sm">
+        <caption className="sr-only">Spare parts</caption>
+        <thead className="bg-page text-xs text-muted">
+          <tr>
+            <th scope="col" className="px-4 py-3 font-medium">
+              Part
+            </th>
+            <th scope="col" className="w-24 px-4 py-3 font-medium">
+              Code
+            </th>
+            <th scope="col" className="w-24 px-4 py-3 text-right font-medium">
+              In store
+            </th>
+            <th scope="col" className="w-24 px-4 py-3 text-right font-medium">
+              Reserved
+            </th>
+            <th scope="col" className="w-24 px-4 py-3 text-right font-medium">
+              Available
+            </th>
+            <th scope="col" className="w-24 px-4 py-3 text-right font-medium">
+              On order
+            </th>
+            <th scope="col" className="w-24 px-4 py-3 text-right font-medium">
+              Minimum
+            </th>
+            <th scope="col" className="w-36 px-4 py-3 font-medium">
+              <span className="sr-only">Below minimum</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map((entry) => {
+            const part = entry.item;
+            const found = hint(entry);
+            return (
+              <tr
+                key={part.part_no}
+                onClick={(event) => {
+                  if (!(event.target as HTMLElement).closest("a")) router.push(`/stock/${part.part_no}`);
+                }}
+                className="cursor-pointer border-t border-line transition-colors hover:bg-page"
+              >
+                <td className="px-4">
+                  <Link
+                    href={`/stock/${part.part_no}`}
+                    className="flex min-h-14 items-center rounded font-medium text-navy hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
+                  >
+                    {sentenceCase(part.part_name)}
+                  </Link>
+                  {found ? <p className="mt-1 text-xs text-muted">{found}</p> : null}
+                </td>
+                <td className="px-4 py-3.5 text-muted">{part.part_no}</td>
+                <td className={number}>{part.in_store}</td>
+                <td className={number}>{part.reserved}</td>
+                <td className={`${number} font-medium text-navy`}>{part.available}</td>
+                <td className={number}>{part.on_order}</td>
+                <td className={number}>{part.minimum_stock}</td>
+                <td className="px-4 py-3.5">{isBelowMinimum(part) ? <BelowMinimumChip /> : null}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function PartCard({ part, hint }: { part: PartRow; hint: string | null }) {
   return (
     <Link
       href={`/stock/${part.part_no}`}
-      className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 transition-colors active:bg-page"
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-4 transition-colors hover:border-navy/40 active:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
@@ -173,7 +259,9 @@ export function Figure({ label, value, strong = false }: { label: string; value:
   return (
     <div>
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className={`mt-0.5 text-lg font-medium tabular-nums ${strong ? "text-navy" : "text-ink"}`}>{value}</dd>
+      <dd className={`mt-0.5 text-lg font-medium tabular-nums ${strong ? "text-navy" : "text-ink"}`}>
+        {value}
+      </dd>
     </div>
   );
 }

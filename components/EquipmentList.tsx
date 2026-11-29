@@ -98,19 +98,24 @@ export function EquipmentList({
 
   return (
     <>
-      <SearchBox value={query} onChange={setQuery} placeholder="Search equipment, unit, tag or request" />
-
-      <Segments
-        label="Show"
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: "all", label: "All", count: counts.all },
-          { value: "NONE", label: "No standby", count: counts.NONE },
-          { value: "SPARE_DOWN", label: "Spare unit down", count: counts.SPARE_DOWN },
-          { value: "FULL", label: "Full cover", count: counts.FULL },
-        ]}
-      />
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
+        <div className="md:flex-1">
+          <SearchBox value={query} onChange={setQuery} placeholder="Search equipment, unit, tag or request" />
+        </div>
+        <div className="md:w-[34rem]">
+          <Segments
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All", count: counts.all },
+              { value: "NONE", label: "No standby", count: counts.NONE },
+              { value: "SPARE_DOWN", label: "Spare unit down", count: counts.SPARE_DOWN },
+              { value: "FULL", label: "Full cover", count: counts.FULL },
+            ]}
+          />
+        </div>
+      </div>
 
       <p aria-live="polite" className="text-sm text-muted">
         {filter === "all" && !searching
@@ -132,13 +137,13 @@ export function EquipmentList({
             : "No equipment matches this filter."}
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
           {visible.map((group) => {
             const found = searching
               ? unitHints(group, requestsOf.get(group.name) ?? [], terms)
               : { hints: [], more: 0 };
             return (
-              <li key={group.name}>
+              <li key={group.name} className="flex">
                 <EquipmentCard group={group} hints={found.hints} more={found.more} />
               </li>
             );
@@ -159,7 +164,7 @@ function EquipmentCard({
   more: number;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-card p-4">
+    <section className="w-full rounded-2xl border border-line bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-medium text-navy">{sentenceCase(group.name)}</h2>
@@ -175,7 +180,7 @@ function EquipmentCard({
           <li key={unit.tag_no}>
             <Link
               href={`/equipment/${unit.tag_no}`}
-              className="flex min-h-12 items-center justify-between gap-3 py-2 transition-colors active:bg-page"
+              className="flex min-h-12 items-center justify-between gap-3 py-2 transition-colors hover:bg-page active:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
             >
               <span className="text-base text-ink">{unit.tag_no}</span>
               <span className="flex items-center gap-2">
