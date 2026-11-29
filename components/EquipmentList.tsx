@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Skeleton } from "@/components/Card";
-import { CoverChip, PriorityChip, RunningStatus } from "@/components/Chips";
+import { CoverChip, PriorityChip, RunningStatus, StatusChip } from "@/components/Chips";
 import { SearchBox } from "@/components/SearchBox";
 import { Segments } from "@/components/Segments";
 import {
@@ -13,7 +13,7 @@ import {
   type CoverFilter,
   type EquipmentGroup,
 } from "@/lib/equipment";
-import { sentenceCase } from "@/lib/format";
+import { formatDate, sentenceCase } from "@/lib/format";
 import { useLive } from "@/lib/live";
 import { listEquipment, listRequests } from "@/lib/requests";
 import type { RoleId } from "@/lib/roles";
@@ -54,7 +54,8 @@ export function EquipmentList({
   const groups = useMemo(() => groupEquipment(equipment), [equipment]);
   const requestsOf = useMemo(() => {
     const map = new Map<string, WorkItem[]>();
-    for (const request of requests ?? []) map.set(request.equipment, [...(map.get(request.equipment) ?? []), request]);
+    for (const request of requests ?? [])
+      map.set(request.equipment, [...(map.get(request.equipment) ?? []), request]);
     return map;
   }, [requests]);
 
@@ -144,7 +145,12 @@ export function EquipmentList({
               : { hints: [], more: 0 };
             return (
               <li key={group.name} className="flex">
-                <EquipmentCard group={group} hints={found.hints} more={found.more} />
+                <EquipmentCard
+                  group={group}
+                  hints={found.hints}
+                  more={found.more}
+                  recent={requests === null ? null : latestRequests(requestsOf.get(group.name) ?? [])}
+                />
               </li>
             );
           })}
@@ -154,14 +160,28 @@ export function EquipmentList({
   );
 }
 
+/** The newest few requests on an equipment, for the short timeline on its card. */
+function latestRequests(requests: WorkItem[], limit = 3): WorkItem[] {
+  return [...requests]
+    .sort(
+      (a, b) =>
+        b.last_update.localeCompare(a.last_update) ||
+        b.request_no.localeCompare(a.request_no, "en", { numeric: true }),
+    )
+    .slice(0, limit);
+}
+
 function EquipmentCard({
   group,
   hints,
   more,
+  recent,
 }: {
   group: EquipmentGroup;
   hints: { key: string; label: string; detail: string; unit: string }[];
   more: number;
+  /** null while the requests are still being read. */
+  recent: WorkItem[] | null;
 }) {
   return (
     <section className="w-full rounded-2xl border border-line bg-card p-4">
@@ -206,6 +226,43 @@ function EquipmentCard({
       <div className="mt-3 flex items-start gap-2">
         {group.priority ? <PriorityChip priority={group.priority} /> : null}
         <p className="text-sm text-muted">{coverSentence(group)}</p>
+      </div>
+
+      <div className="mt-3 border-t border-line pt-3">
+        <p className="text-xs text-muted">Requests on this equipment</p>
+        {recent === null ? (
+          <div role="status" aria-label="Loading requests" className="mt-2 flex flex-col gap-2">
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-4 w-3/5" />
+          </div>
+        ) : recent.length === 0 ? (
+          <p className="mt-1 text-sm text-muted">No requests yet.</p>
+        ) : (
+          <ol className="relative mt-1 before:absolute before:top-5 before:bottom-5 before:left-[5px] before:w-0.5 before:rounded-full before:bg-line">
+            {recent.map((request) => (
+              <li key={request.request_no}>
+                <Link
+                  href={`/requests/${request.request_no}`}
+                  className="relative flex min-h-11 items-center gap-3 rounded-lg py-1.5 transition-colors hover:bg-page focus-visible:outline-2 focus-visible:outline-navy"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="relative z-[1] size-3 shrink-0 rounded-full border-2 border-navy bg-card"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-navy">{request.request_no}</span>
+                      <StatusChip status={request.status} />
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {sentenceCase(request.work_description)} · {formatDate(request.last_update)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
 
       {hints.length > 0 ? (

@@ -138,7 +138,10 @@ function unitState(unit: Pick<EquipmentRow, "tag_no" | "running_status">): strin
  * parts are one sentence: "P-204 is out of service, so only one standby is left."
  * "No standby left" is said only when no unit of the equipment is on standby.
  */
-export function unitSentence(group: EquipmentGroup, unit: Pick<EquipmentRow, "tag_no" | "running_status">): string {
+export function unitSentence(
+  group: EquipmentGroup,
+  unit: Pick<EquipmentRow, "tag_no" | "running_status">,
+): string {
   if (group.down.length === 0) return `${unitState(unit)} All three units are available.`.trim();
 
   const standby = group.units.filter((candidate) => candidate.running_status === "STANDBY").length;
@@ -198,13 +201,15 @@ function groupJobs<T extends RepeatInput>(history: T[]): JobGroup<T>[] {
   return [...groups.values()].map((list) => {
     const sorted = [...list].sort(
       (a, b) =>
-        a.request_date.localeCompare(b.request_date) || requestNumber(a.request_no) - requestNumber(b.request_no),
+        a.request_date.localeCompare(b.request_date) ||
+        requestNumber(a.request_no) - requestNumber(b.request_no),
     );
     const chain: T[] = [sorted[0]];
     const duplicates: JobGroup<T>["duplicates"] = [];
     for (const request of sorted.slice(1)) {
       const earlier = chain[chain.length - 1];
-      const closed = earlier.status === "Done" && earlier.done_date !== null && earlier.done_date <= request.request_date;
+      const closed =
+        earlier.status === "Done" && earlier.done_date !== null && earlier.done_date <= request.request_date;
       if (closed) chain.push(request);
       else duplicates.push({ request, of: earlier.request_no });
     }
@@ -217,14 +222,20 @@ export function repeatFaults<T extends RepeatInput>(history: T[]): RepeatFault[]
   const found: RepeatFault[] = [];
   for (const { chain, duplicates } of groupJobs(history)) {
     if (chain.length < 2) continue;
-    const gaps = chain.slice(1).map((request, index) => daysBetween(chain[index].request_date, request.request_date));
+    const gaps = chain
+      .slice(1)
+      .map((request, index) => daysBetween(chain[index].request_date, request.request_date));
     found.push({
       tag: chain[0].tag_no,
       description: chain[0].work_description,
       requests: chain.map((request) => ({ request_no: request.request_no, date: request.request_date })),
       gaps,
       average: Math.round(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length),
-      duplicates: duplicates.map(({ request, of }) => ({ request_no: request.request_no, date: request.request_date, of })),
+      duplicates: duplicates.map(({ request, of }) => ({
+        request_no: request.request_no,
+        date: request.request_date,
+        of,
+      })),
     });
   }
   return found.sort(
@@ -234,9 +245,35 @@ export function repeatFaults<T extends RepeatInput>(history: T[]): RepeatFault[]
   );
 }
 
+/** What the timeline of a unit says about one request. */
+export type JobMark = { kind: "repeat"; after: string; days: number } | { kind: "duplicate"; of: string };
+
+/**
+ * For every corrective request that repeats or duplicates an earlier one on the
+ * same tag: a repeat (with the days since the previous request for the same job)
+ * or a duplicate of the request that was still open. Same rule as repeatFaults.
+ */
+export function jobMarks<T extends RepeatInput>(history: T[]): Map<string, JobMark> {
+  const marks = new Map<string, JobMark>();
+  for (const { chain, duplicates } of groupJobs(history)) {
+    chain.slice(1).forEach((request, index) => {
+      const previous = chain[index];
+      marks.set(request.request_no, {
+        kind: "repeat",
+        after: previous.request_no,
+        days: daysBetween(previous.request_date, request.request_date),
+      });
+    });
+    for (const { request, of } of duplicates) marks.set(request.request_no, { kind: "duplicate", of });
+  }
+  return marks;
+}
+
 /** Request numbers raised as a duplicate of a request that was still open. */
 export function duplicateNumbers<T extends RepeatInput>(history: T[]): Set<string> {
-  return new Set(groupJobs(history).flatMap((group) => group.duplicates.map(({ request }) => request.request_no)));
+  return new Set(
+    groupJobs(history).flatMap((group) => group.duplicates.map(({ request }) => request.request_no)),
+  );
 }
 
 /** A request or an accessory that the search found, and the unit it opens. */
