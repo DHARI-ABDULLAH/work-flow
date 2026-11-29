@@ -125,7 +125,7 @@ function Summary({ request: r }: { request: RequestRow }) {
   return (
     <Card>
       <p className="text-base font-medium text-navy">{r.request_no}</p>
-      <h1 className="mt-1 text-xl leading-snug font-medium text-ink">
+      <h1 className="mt-1 text-xl leading-snug font-medium text-ink md:text-2xl">
         {sentenceCase(r.work_description)}
       </h1>
       <p className="mt-1 text-base text-muted">
@@ -159,7 +159,7 @@ function NextStep({ request: r, children }: { request: RequestRow; children: Rea
 }
 
 const FIELD =
-  "min-h-12 w-full rounded-xl border border-line bg-card px-3 text-base text-ink transition-colors focus:border-navy focus:outline-none";
+  "min-h-12 w-full rounded-xl border border-line bg-card px-3 text-base text-ink transition-colors hover:border-navy/40 focus:border-navy focus:outline-none";
 
 /** The one action this role can take now. Nothing is shown when there is none. */
 function ActionPanel({
@@ -207,7 +207,7 @@ function ActionPanel({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-3 -mb-2 flex min-h-11 items-center text-sm text-muted underline underline-offset-4 transition-colors active:text-navy"
+        className="mt-3 -mb-2 flex min-h-11 items-center text-sm text-muted underline underline-offset-4 transition-colors hover:text-navy active:text-navy"
       >
         {spec.label}
       </button>
@@ -279,7 +279,7 @@ function ActionPanel({
       <button
         type="submit"
         disabled={pending || missing}
-        className="min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white transition-opacity active:opacity-90 disabled:opacity-50"
+        className="min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white transition-opacity hover:opacity-90 active:opacity-90 disabled:opacity-50"
       >
         {pending ? "Saving..." : spec.label}
       </button>
@@ -288,7 +288,7 @@ function ActionPanel({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="-my-1 flex min-h-11 items-center justify-center text-sm text-muted transition-colors active:text-navy"
+          className="-my-1 flex min-h-11 items-center justify-center text-sm text-muted transition-colors hover:text-navy active:text-navy"
         >
           Keep request
         </button>
@@ -366,7 +366,7 @@ function SparePart({
       {stockHref ? (
         <Link
           href={stockHref}
-          className="mt-2 -mb-2 flex min-h-11 items-center text-sm text-muted underline underline-offset-4 transition-colors active:text-navy"
+          className="mt-2 -mb-2 flex min-h-11 items-center text-sm text-muted underline underline-offset-4 transition-colors hover:text-navy active:text-navy"
         >
           View stock for {part?.partNo}
         </Link>
@@ -404,7 +404,7 @@ function Details({ request: r, historyHref }: { request: RequestRow; historyHref
       {historyHref ? (
         <Link
           href={historyHref}
-          className="mt-2 -mb-2 flex min-h-11 items-center text-sm text-muted underline underline-offset-4 transition-colors active:text-navy"
+          className="mt-2 -mb-2 flex min-h-11 items-center text-sm text-muted underline underline-offset-4 transition-colors hover:text-navy active:text-navy"
         >
           View history of {r.unit}
         </Link>

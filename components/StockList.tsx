@@ -227,7 +227,7 @@ function PartCard({ part, hint }: { part: PartRow; hint: string | null }) {
   return (
     <Link
       href={`/stock/${part.part_no}`}
-      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-4 transition-colors hover:border-navy/40 active:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-4 transition-colors hover:border-navy/40 hover:bg-page active:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">

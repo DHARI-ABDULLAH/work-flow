@@ -32,7 +32,7 @@ export function Segments<T extends string>({
               aria-checked={selected}
               onClick={() => onChange(option.value)}
               className={`flex min-h-14 flex-col items-center justify-center rounded-xl border px-1 py-2 text-center transition-colors ${
-                selected ? "border-navy bg-navy text-white" : "border-line bg-card text-ink"
+                selected ? "border-navy bg-navy text-white" : "border-line bg-card text-ink hover:border-navy/40"
               }`}
             >
               <span className="text-[13px] leading-tight">{option.label}</span>

@@ -44,11 +44,14 @@ export function PartView({ initial }: { initial: Data }) {
   const below = isBelowMinimum(part);
 
   return (
-    <>
+    // From 1024px two columns: the stock on the left, the requests that hold or wait for the part on the right.
+    <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
       <Card>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-xl leading-snug font-medium text-navy">{sentenceCase(part.part_name)}</h1>
+            <h1 className="text-xl leading-snug font-medium text-navy md:text-2xl">
+              {sentenceCase(part.part_name)}
+            </h1>
             <p className="mt-1 text-base text-muted">{part.part_no}</p>
           </div>
           {below ? <BelowMinimumChip /> : null}
@@ -70,37 +73,39 @@ export function PartView({ initial }: { initial: Data }) {
         </p>
       </Card>
 
-      {lists === null ? (
-        <>
-          <SectionSkeleton label="Reserved against" failed={requestsFailed} />
-          <SectionSkeleton label="Waiting for this part" failed={requestsFailed} />
-        </>
-      ) : (
-        <>
-          <RequestGroup
-            label="Reserved against"
-            count={lists.reserved.length}
-            hint="Stock is held for these requests until the Store Keeper sends it."
-            empty="No request holds this part."
-            requests={lists.reserved}
-            detail={() => "Ready to send"}
-          />
+      <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        {lists === null ? (
+          <>
+            <SectionSkeleton label="Reserved against" failed={requestsFailed} />
+            <SectionSkeleton label="Waiting for this part" failed={requestsFailed} />
+          </>
+        ) : (
+          <>
+            <RequestGroup
+              label="Reserved against"
+              count={lists.reserved.length}
+              hint="Stock is held for these requests until the Store Keeper sends it."
+              empty="No request holds this part."
+              requests={lists.reserved}
+              detail={() => "Ready to send"}
+            />
 
-          <RequestGroup
-            label="Waiting for this part"
-            count={lists.waiting.length}
-            hint="The Store has not got the part for these requests yet."
-            empty="No request is waiting for this part."
-            requests={lists.waiting}
-            detail={(request) =>
-              `${request.part_status ? (WAITING_LABEL[request.part_status] ?? "") : ""}${
-                request.expected_date ? ` · expected ${formatDate(request.expected_date)}` : ""
-              }`
-            }
-          />
-        </>
-      )}
-    </>
+            <RequestGroup
+              label="Waiting for this part"
+              count={lists.waiting.length}
+              hint="The Store has not got the part for these requests yet."
+              empty="No request is waiting for this part."
+              requests={lists.waiting}
+              detail={(request) =>
+                `${request.part_status ? (WAITING_LABEL[request.part_status] ?? "") : ""}${
+                  request.expected_date ? ` · expected ${formatDate(request.expected_date)}` : ""
+                }`
+              }
+            />
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -131,7 +136,7 @@ function RequestGroup({
               <li key={request.request_no}>
                 <Link
                   href={`/requests/${request.request_no}`}
-                  className="flex min-h-14 items-center gap-3 py-3 transition-colors active:bg-page"
+                  className="flex min-h-14 items-center gap-3 py-3 transition-colors hover:bg-page active:bg-page"
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex items-center justify-between gap-3">

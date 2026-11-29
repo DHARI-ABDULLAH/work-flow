@@ -284,7 +284,7 @@ function RequestCard({ request }: { request: WorkItem }) {
   return (
     <Link
       href={`/requests/${request.request_no}`}
-      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-4 transition-colors hover:border-navy/40 active:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-4 transition-colors hover:border-navy/40 hover:bg-page active:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

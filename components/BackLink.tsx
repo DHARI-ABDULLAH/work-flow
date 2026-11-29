@@ -5,7 +5,7 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
   return (
     <Link
       href={href}
-      className="-my-2 -ml-1 flex min-h-11 items-center gap-1 self-start text-sm text-muted transition-colors active:text-navy"
+      className="-my-2 -ml-1 flex min-h-11 items-center gap-1 self-start text-sm text-muted transition-colors hover:text-navy active:text-navy"
     >
       <svg
         aria-hidden="true"

@@ -39,7 +39,7 @@ const FOCUS: Record<RoleId, { intro: string; topics: string[] }> = {
 export default function AdvisorPage() {
   return (
     <>
-      <h1 className="text-2xl font-medium text-navy">AI advisor</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-navy md:text-3xl">AI advisor</h1>
       <Suspense fallback={<AdvisorSkeleton />}>
         <Advisor />
       </Suspense>
@@ -75,12 +75,13 @@ async function Advisor() {
 
 function AdvisorSkeleton() {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-2xl border border-line bg-card p-4">
-        <Skeleton className="h-3 w-40" />
-        <Skeleton className="mt-3 h-4 w-full" />
-        <Skeleton className="mt-2 h-4 w-3/4" />
-        <Skeleton className="mt-4 h-12 w-full rounded-xl" />
+    <div className="flex flex-col gap-4 md:gap-6">
+      <div className="rounded-2xl border border-line bg-card p-4 md:p-5">
+        <Skeleton className="h-14 w-14 rounded-2xl" />
+        <Skeleton className="mt-4 h-5 w-48" />
+        <Skeleton className="mt-3 h-4 w-full max-w-md" />
+        <Skeleton className="mt-2 h-4 w-3/4 max-w-sm" />
+        <Skeleton className="mt-5 h-12 w-full rounded-xl lg:max-w-sm" />
       </div>
       <AdviceSkeleton />
     </div>

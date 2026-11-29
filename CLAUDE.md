@@ -5,7 +5,7 @@ features that are not listed here. If something is unclear, ask before building.
 
 ## 1. What we are building
 
-Work Flow is a mobile-first web app (PWA) for an oil and gas facility. One maintenance
+Work Flow is a responsive web app (phone, tablet and desktop, installable as a PWA) for an oil and gas facility. One maintenance
 request has one number that Operations, Maintenance and Store all follow, from the
 moment a fault is noticed until the equipment is back in service.
 
@@ -26,9 +26,11 @@ Problems it solves:
    role pages, sign-in and the reset button are NOT features and are never called features.
 2. English only: every label, button, message and all AI output. Left-to-right.
    Use field terms: work order, standby, change over, spare part, tag number.
-3. Mobile first. Design for a phone: cards instead of wide tables, large tap targets,
-   bottom navigation, ONE primary action button per screen. Must work in Safari on
-   iPhone and Chrome on Android.
+3. Responsive: phone, tablet and desktop. One layout system, centred content up to about
+   1200px, a top menu on every size (a menu button below 768px), cards on a phone and
+   tables for long lists from 1024px, large tap targets (44px), ONE primary action button
+   per screen. Must work in Safari on iPhone and iPad, Chrome on Android, and Chrome,
+   Safari and Edge on a laptop. No horizontal scroll at any width.
 4. Three roles, one demo user each: Operator, Engineer, Store Keeper. Treat it as a normal
    working day. Do not mention shifts or shift handover anywhere.
 5. No secrets in the repository. Keys are read from environment variables only.
@@ -154,15 +156,15 @@ Demo story that must stay true: Export Crude Pump P-204 has four
 every 6 months, spare part S-17. R-042 is open: equipment stopped, part READY AT STORE,
 Action By STORE, priority HIGH.
 
-## 8. Pages (bottom navigation per role)
+## 8. Pages (top menu per role)
 
 | Page          | Content                                                              | Operator | Engineer | Store Keeper |
 |---------------|----------------------------------------------------------------------|----------|----------|---------|
 | Sign in       | Three role buttons                                                   | yes      | yes      | yes     |
 | My work       | Count tiles (tap to filter), search box, request cards, filter by status and priority | yes | yes | yes |
 | New request   | Tag, what was seen, work type, equipment stopped                     | yes      | no       | no      |
-| Request page  | Status, priority, next step, part status, history, one action button | yes      | yes      | with part only |
-| Equipment     | Units with running status, standby cover, priority, search and filter; open a unit for its history, repeat faults and service dates | yes | yes | no |
+| Request page  | Status, priority, next step, part status, the request route (a roadmap built from the events: Raised, Accepted, Inspected, Spare part, Repair, Done), history, one action button | yes      | yes      | with part only |
+| Equipment     | Units with running status, standby cover, priority, search and filter; open a unit for its timeline (a 12-month strip and every request by month), repeat faults and service dates | yes | yes | no |
 | Stock         | In store, reserved, available, on order, minimum; open a part to see the requests holding it and waiting for it | no | view only | yes |
 | AI advisor    | Recommendations for this role                                        | yes      | yes      | yes     |
 

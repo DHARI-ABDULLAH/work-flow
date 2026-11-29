@@ -273,7 +273,7 @@ function EquipmentCard({
               <li key={hint.key}>
                 <Link
                   href={`/equipment/${hint.unit}`}
-                  className="flex min-h-11 flex-col justify-center py-1 transition-colors active:bg-page"
+                  className="flex min-h-11 flex-col justify-center py-1 transition-colors hover:bg-page active:bg-page"
                 >
                   <span className="text-base font-medium text-navy">{hint.label}</span>
                   <span className="text-sm text-muted">{hint.detail}</span>

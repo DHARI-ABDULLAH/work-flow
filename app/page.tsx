@@ -29,7 +29,7 @@ export default function SignInPage() {
                 type="submit"
                 name="role"
                 value={role.id}
-                className="flex min-h-24 w-full items-center gap-4 rounded-2xl border border-line bg-card p-5 text-left transition-colors hover:border-navy/40 active:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:min-h-56 md:flex-col md:items-start md:gap-5 md:p-6"
+                className="flex min-h-24 w-full items-center gap-4 rounded-2xl border border-line bg-card p-5 text-left transition-colors hover:border-navy/40 hover:bg-page active:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy md:min-h-56 md:flex-col md:items-start md:gap-5 md:p-6"
               >
                 <RoleIcon role={role.id} />
                 <span className="flex min-w-0 flex-1 flex-col md:flex-none">

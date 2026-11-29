@@ -144,7 +144,7 @@ export function AdvicePanel({
       type="button"
       onClick={run}
       disabled={busy || checking}
-      className="mt-4 min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white transition-opacity active:opacity-90 disabled:opacity-50"
+      className="mt-4 min-h-12 w-full rounded-xl lg:w-auto lg:min-w-56 bg-teal px-4 text-base font-medium text-white transition-opacity hover:opacity-90 active:opacity-90 disabled:opacity-50"
     >
       {busy ? "Analysing..." : shown ? "Refresh" : unit ? "Analyse" : "Get advice"}
     </button>
@@ -154,55 +154,59 @@ export function AdvicePanel({
     <>
       {topics && !shown ? (
         <Card>
-          <span
-            aria-hidden="true"
-            className="flex size-14 items-center justify-center rounded-2xl bg-page text-navy"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="size-7"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 4l1.8 4.7L18.5 10l-4.7 1.3L12 16l-1.8-4.7L5.5 10l4.7-1.3z" />
-              <path d="M18.5 15.5v4M16.5 17.5h4" />
-            </svg>
-          </span>
-          <h2 className="mt-4 text-xl font-medium text-navy">{title}</h2>
-          <p className="mt-1 text-base text-muted">{intro}</p>
-          <p className="mt-5 text-sm font-medium text-ink">What will be analysed</p>
-          <ul className="mt-2 flex flex-col gap-2">
-            {topics.map((topic) => (
-              <li key={topic} className="flex items-start gap-3 text-base text-ink">
+          <div className="lg:grid lg:grid-cols-2 lg:gap-12">
+            <div>
+              <span
+                aria-hidden="true"
+                className="flex size-14 items-center justify-center rounded-2xl bg-page text-navy"
+              >
                 <svg
-                  aria-hidden="true"
-                  viewBox="0 0 20 20"
-                  className="mt-1 size-4 shrink-0 text-muted"
+                  viewBox="0 0 24 24"
+                  className="size-7"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
-                  <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+                  <path d="M12 4l1.8 4.7L18.5 10l-4.7 1.3L12 16l-1.8-4.7L5.5 10l4.7-1.3z" />
+                  <path d="M18.5 15.5v4M16.5 17.5h4" />
                 </svg>
-                <span>{topic}</span>
-              </li>
-            ))}
-          </ul>
-          <SavedLine checking={checking} failed={checkFailed} shown={null} />
-          {button}
-          <HowItWorks inputs={inputs} model={model} open />
+              </span>
+              <h2 className="mt-4 text-xl font-medium text-navy">{title}</h2>
+              <p className="mt-1 text-base text-muted">{intro}</p>
+              <p className="mt-5 text-sm font-medium text-ink">What will be analysed</p>
+              <ul className="mt-2 flex flex-col gap-2">
+                {topics.map((topic) => (
+                  <li key={topic} className="flex items-start gap-3 text-base text-ink">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      className="mt-1 size-4 shrink-0 text-muted"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+                    </svg>
+                    <span>{topic}</span>
+                  </li>
+                ))}
+              </ul>
+              <SavedLine checking={checking} failed={checkFailed} shown={null} />
+              {button}
+            </div>
+            <HowItWorks inputs={inputs} model={model} open />
+          </div>
         </Card>
       ) : (
         <Card label={title}>
           <p className="mt-1 text-sm text-muted">{intro}</p>
           <SavedLine checking={checking} failed={checkFailed} shown={shown} />
           {button}
-          <HowItWorks inputs={inputs} model={model} open={!shown && !checking} />
+          <HowItWorks inputs={inputs} model={model} open={!shown && !checking} row />
         </Card>
       )}
 
@@ -211,7 +215,10 @@ export function AdvicePanel({
 
       {busy && !shown ? <AdviceSkeleton /> : null}
       {shown ? (
-        <div className={`flex flex-col gap-3 transition-opacity ${busy ? "opacity-50" : ""}`} aria-busy={busy}>
+        <div
+          className={`grid gap-3 transition-opacity md:gap-4 ${topics ? "lg:grid-cols-2" : ""} ${busy ? "opacity-50" : ""}`}
+          aria-busy={busy}
+        >
           {shown.recommendations.map((recommendation, index) => (
             <RecommendationCard key={`${index}-${recommendation.title}`} recommendation={recommendation} />
           ))}
@@ -233,15 +240,7 @@ export function AdvicePanel({
 }
 
 /** What is saved, and when: "Generated 28-Nov-2026 15:36 · Claude Opus 5.5", then the inputs that were used. */
-function SavedLine({
-  checking,
-  failed,
-  shown,
-}: {
-  checking: boolean;
-  failed: boolean;
-  shown: Shown | null;
-}) {
+function SavedLine({ checking, failed, shown }: { checking: boolean; failed: boolean; shown: Shown | null }) {
   if (checking) {
     return (
       <div role="status" aria-label="Checking for saved advice" className="mt-3">
@@ -266,7 +265,18 @@ function SavedLine({
  * Three short steps that show where the advice comes from: the numbers the app
  * sends, what Claude does with them, and what the person does with the result.
  */
-function HowItWorks({ inputs, model, open }: { inputs: string[] | null; model: string; open: boolean }) {
+function HowItWorks({
+  inputs,
+  model,
+  open,
+  row = false,
+}: {
+  inputs: string[] | null;
+  model: string;
+  open: boolean;
+  /** From 1024px: the three steps side by side instead of one under the other. */
+  row?: boolean;
+}) {
   const steps = [
     {
       name: "Input",
@@ -280,55 +290,65 @@ function HowItWorks({ inputs, model, open }: { inputs: string[] | null; model: s
     },
     {
       name: "AI",
-      body: (
-        <>
-          Claude reads these numbers and writes the recommendations. Model: {modelName(model)}.
-        </>
-      ),
+      body: <>Claude reads these numbers and writes the recommendations. Model: {modelName(model)}.</>,
     },
     {
       name: "Result",
       body: (
         <>
-          Each recommendation links to the requests it is based on. The person decides and acts from the request page.
+          Each recommendation links to the requests it is based on. The person decides and acts from the
+          request page.
         </>
       ),
     },
   ];
+  const list = (className: string) => (
+    <ol className={className}>
+      {steps.map((step, index) => (
+        <li key={step.name} className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-page text-xs font-medium text-navy"
+          >
+            {index + 1}
+          </span>
+          <p className="min-w-0 text-sm text-muted">
+            <span className="font-medium text-ink">{step.name}. </span>
+            {step.body}
+          </p>
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
-    <details open={open} className="group mt-4 rounded-xl border border-line">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
-        How it works
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M7.5 4.5 13 10l-5.5 5.5" />
-        </svg>
-      </summary>
-      <ol className="flex flex-col gap-3 px-3 pt-1 pb-3">
-        {steps.map((step, index) => (
-          <li key={step.name} className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-page text-xs font-medium text-navy"
-            >
-              {index + 1}
-            </span>
-            <p className="min-w-0 text-sm text-muted">
-              <span className="font-medium text-ink">{step.name}. </span>
-              {step.body}
-            </p>
-          </li>
-        ))}
-      </ol>
-    </details>
+    <>
+      {/* Phone and tablet: a block that opens and closes. */}
+      <details open={open} className="group mt-4 rounded-xl border border-line lg:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-medium text-ink hover:bg-page [&::-webkit-details-marker]:hidden">
+          How it works
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M7.5 4.5 13 10l-5.5 5.5" />
+          </svg>
+        </summary>
+        {list("flex flex-col gap-3 px-3 pt-1 pb-3")}
+      </details>
+
+      {/* Desktop: always visible. */}
+      <div className={`hidden lg:block ${row ? "mt-5 border-t border-line pt-4" : "rounded-xl bg-page p-5"}`}>
+        <p className="text-sm font-medium text-ink">How it works</p>
+        {list(row ? "mt-3 grid grid-cols-3 gap-6" : "mt-3 flex flex-col gap-4")}
+      </div>
+    </>
   );
 }
 
@@ -355,7 +375,7 @@ function RecommendationCard({ recommendation: r }: { recommendation: Recommendat
         {showTitle ? <h3 className="min-w-0 text-sm font-medium text-muted">{r.title}</h3> : null}
         <PriorityChip priority={r.priority} />
       </div>
-      <p className="mt-3 text-lg leading-snug font-semibold text-ink">{r.action}</p>
+      <p className="mt-3 text-[17px] leading-snug font-semibold text-ink">{r.action}</p>
       {r.reason ? <p className="mt-2 text-sm text-muted">{r.reason}</p> : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -366,7 +386,7 @@ function RecommendationCard({ recommendation: r }: { recommendation: Recommendat
               <Link
                 key={requestNo}
                 href={`/requests/${requestNo}`}
-                className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm text-navy transition-colors active:bg-page"
+                className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm text-navy transition-colors hover:bg-page active:bg-page"
               >
                 {requestNo}
               </Link>
@@ -383,7 +403,7 @@ function RecommendationCard({ recommendation: r }: { recommendation: Recommendat
 
 export function AdviceSkeleton() {
   return (
-    <div role="status" aria-label="Loading advice" className="flex flex-col gap-3">
+    <div role="status" aria-label="Loading advice" className="grid gap-3 md:gap-4 lg:grid-cols-2">
       {[0, 1, 2].map((i) => (
         <div key={i} className="rounded-2xl border border-line bg-card p-4">
           <div className="flex items-center justify-between">

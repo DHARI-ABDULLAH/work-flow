@@ -8,7 +8,7 @@ import { getRole } from "@/lib/session";
 export default function EquipmentPage() {
   return (
     <>
-      <h1 className="text-2xl font-medium text-navy">Equipment</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-navy md:text-3xl">Equipment</h1>
       <Suspense fallback={<EquipmentSkeleton />}>
         <Equipment />
       </Suspense>
@@ -47,22 +47,22 @@ async function Equipment() {
 
 function EquipmentSkeleton() {
   return (
-    <div role="status" aria-label="Loading equipment" className="flex flex-col gap-4">
-      <Skeleton className="h-12 rounded-xl" />
-      <div className="grid grid-cols-4 gap-2">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-14 rounded-xl" />
+    <div role="status" aria-label="Loading equipment" className="flex flex-col gap-4 md:gap-6">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
+        <Skeleton className="h-12 rounded-xl md:flex-1" />
+        <Skeleton className="h-14 rounded-xl md:w-[34rem]" />
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="rounded-2xl border border-line bg-card p-4">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="mt-2 h-3 w-32" />
+            <Skeleton className="mt-4 h-4 w-full" />
+            <Skeleton className="mt-3 h-4 w-full" />
+            <Skeleton className="mt-3 h-4 w-full" />
+          </div>
         ))}
       </div>
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="rounded-2xl border border-line bg-card p-4">
-          <Skeleton className="h-5 w-1/2" />
-          <Skeleton className="mt-2 h-3 w-32" />
-          <Skeleton className="mt-4 h-4 w-full" />
-          <Skeleton className="mt-3 h-4 w-full" />
-          <Skeleton className="mt-3 h-4 w-full" />
-        </div>
-      ))}
     </div>
   );
 }

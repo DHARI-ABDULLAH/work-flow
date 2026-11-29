@@ -8,7 +8,7 @@ import { getRole } from "@/lib/session";
 export default function NewRequestPage() {
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 md:gap-6">
-      <h1 className="text-2xl font-medium text-navy">New request</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-navy md:text-3xl">New request</h1>
       <Suspense fallback={<FormSkeleton />}>
         <NewRequest />
       </Suspense>

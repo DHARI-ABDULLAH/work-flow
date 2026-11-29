@@ -49,8 +49,12 @@ async function LoadPart({ params }: Pick<PageProps<"/stock/[partNo]">, "params">
 
 function PartSkeleton() {
   return (
-    <div role="status" aria-label="Loading spare part" className="flex flex-col gap-4">
-      <div className="rounded-2xl border border-line bg-card p-4">
+    <div
+      role="status"
+      aria-label="Loading spare part"
+      className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start"
+    >
+      <div className="rounded-2xl border border-line bg-card p-4 md:p-5">
         <Skeleton className="h-6 w-3/5" />
         <Skeleton className="mt-2 h-4 w-12" />
         <div className="mt-5 grid grid-cols-3 gap-x-2 gap-y-4">
@@ -62,13 +66,15 @@ function PartSkeleton() {
           ))}
         </div>
       </div>
-      {[0, 1].map((i) => (
-        <div key={i} className="rounded-2xl border border-line bg-card p-4">
-          <Skeleton className="h-3 w-32" />
-          <Skeleton className="mt-3 h-5 w-4/5" />
-          <Skeleton className="mt-3 h-4 w-2/3" />
-        </div>
-      ))}
+      <div className="flex flex-col gap-4 md:gap-6">
+        {[0, 1].map((i) => (
+          <div key={i} className="rounded-2xl border border-line bg-card p-4 md:p-5">
+            <Skeleton className="h-3 w-32" />
+            <Skeleton className="mt-3 h-5 w-4/5" />
+            <Skeleton className="mt-3 h-4 w-2/3" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

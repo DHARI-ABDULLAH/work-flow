@@ -64,20 +64,36 @@ async function LoadUnit({ params }: Pick<PageProps<"/equipment/[unit]">, "params
 
 function UnitSkeleton() {
   return (
-    <div role="status" aria-label="Loading unit" className="flex flex-col gap-4">
-      <div className="rounded-2xl border border-line bg-card p-4">
-        <Skeleton className="h-4 w-12" />
-        <Skeleton className="mt-3 h-6 w-3/5" />
-        <Skeleton className="mt-4 h-5 w-32 rounded-full" />
-        <Skeleton className="mt-3 h-4 w-4/5" />
-      </div>
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="rounded-2xl border border-line bg-card p-4">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="mt-3 h-5 w-4/5" />
-          <Skeleton className="mt-3 h-4 w-2/3" />
+    <div
+      role="status"
+      aria-label="Loading unit"
+      className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start"
+    >
+      <div className="flex flex-col gap-4 md:gap-6">
+        <div className="rounded-2xl border border-line bg-card p-4 md:p-5">
+          <Skeleton className="h-4 w-12" />
+          <Skeleton className="mt-3 h-6 w-3/5" />
+          <Skeleton className="mt-4 h-5 w-32 rounded-full" />
+          <Skeleton className="mt-3 h-4 w-4/5" />
         </div>
-      ))}
+        {[0, 1].map((i) => (
+          <div key={i} className="rounded-2xl border border-line bg-card p-4 md:p-5">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-3 h-5 w-4/5" />
+            <Skeleton className="mt-3 h-4 w-2/3" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-2xl border border-line bg-card p-4 md:p-5">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="mt-4 h-20 w-full" />
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="mt-4 rounded-xl border border-line p-3">
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="mt-2 h-4 w-4/5" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

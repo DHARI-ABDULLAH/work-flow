@@ -22,7 +22,7 @@ const STOPPED: { value: Stopped; label: string }[] = [
 ];
 
 const FIELD =
-  "min-h-12 w-full rounded-xl border border-line bg-card px-3 text-base text-ink transition-colors placeholder:text-muted/70 focus:border-navy focus:outline-none";
+  "min-h-12 w-full rounded-xl border border-line bg-card px-3 text-base text-ink transition-colors placeholder:text-muted/70 hover:border-navy/40 focus:border-navy focus:outline-none";
 
 const MAX_RESULTS = 6;
 const MAX_LENGTH = 120;
@@ -111,7 +111,7 @@ export function NewRequestForm({ equipment }: { equipment: EquipmentRow[] }) {
                 setTag(null);
                 setQuery("");
               }}
-              className="flex min-h-11 items-center px-2 text-sm text-muted underline underline-offset-4 transition-colors active:text-navy"
+              className="flex min-h-11 items-center px-2 text-sm text-muted underline underline-offset-4 transition-colors hover:text-navy active:text-navy"
             >
               Change
             </button>
@@ -137,7 +137,7 @@ export function NewRequestForm({ equipment }: { equipment: EquipmentRow[] }) {
                       <button
                         type="button"
                         onClick={() => setTag(item)}
-                        className="flex min-h-14 w-full flex-col justify-center py-2 text-left transition-colors active:bg-page"
+                        className="flex min-h-14 w-full flex-col justify-center py-2 text-left transition-colors hover:bg-page active:bg-page"
                       >
                         <span className="text-base font-medium text-navy">{item.tag_no}</span>
                         <span className="text-sm text-muted">{describe(item)}</span>
@@ -190,7 +190,7 @@ export function NewRequestForm({ equipment }: { equipment: EquipmentRow[] }) {
       <button
         type="submit"
         disabled={!ready || pending}
-        className="min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white transition-opacity active:opacity-90 disabled:opacity-50"
+        className="min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white transition-opacity hover:opacity-90 active:opacity-90 disabled:opacity-50"
       >
         {pending ? "Saving..." : "Raise request"}
       </button>

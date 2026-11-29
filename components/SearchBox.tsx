@@ -60,14 +60,14 @@ export function SearchBox({
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
-        className="min-h-12 w-full rounded-xl border border-line bg-card py-2 pr-12 pl-11 text-base text-ink transition-colors placeholder:text-muted/70 focus:border-navy focus:outline-none"
+        className="min-h-12 w-full rounded-xl border border-line bg-card py-2 pr-12 pl-11 text-base text-ink transition-colors placeholder:text-muted/70 hover:border-navy/40 focus:border-navy focus:outline-none"
       />
       {value ? (
         <button
           type="button"
           aria-label="Clear search"
           onClick={clear}
-          className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 items-center justify-center text-muted transition-colors active:text-navy"
+          className="absolute top-1/2 right-0 flex size-12 -translate-y-1/2 items-center justify-center text-muted transition-colors hover:text-navy active:text-navy"
         >
           <svg
             aria-hidden="true"

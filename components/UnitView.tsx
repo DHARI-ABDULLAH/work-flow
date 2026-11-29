@@ -77,7 +77,7 @@ export function UnitView({
       <div className="flex min-w-0 flex-col gap-4 md:gap-6">
         <Card>
           <p className="text-base font-medium text-navy">{unit.tag_no}</p>
-          <h1 className="mt-1 text-xl leading-snug font-medium text-ink">{sentenceCase(group.name)}</h1>
+          <h1 className="mt-1 text-xl leading-snug font-medium text-ink md:text-2xl">{sentenceCase(group.name)}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <RunningStatus status={unit.running_status} />
             <CoverChip cover={group.cover} />
@@ -144,7 +144,7 @@ export function UnitView({
                           <Link
                             key={request.request_no}
                             href={`/requests/${request.request_no}`}
-                            className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm text-navy transition-colors active:bg-page"
+                            className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm text-navy transition-colors hover:bg-page active:bg-page"
                           >
                             {request.request_no}
                           </Link>
@@ -156,7 +156,7 @@ export function UnitView({
                             <li key={duplicate.request_no}>
                               <Link
                                 href={`/requests/${duplicate.request_no}`}
-                                className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted transition-colors active:text-navy"
+                                className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted transition-colors hover:text-navy active:text-navy"
                               >
                                 <span className="inline-flex shrink-0 items-center rounded-full bg-page px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted">
                                   Duplicate

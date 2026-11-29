@@ -40,7 +40,7 @@ export function ResetDemo() {
             type="button"
             onClick={reset}
             disabled={pending}
-            className="min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white transition-opacity active:opacity-90 disabled:opacity-50"
+            className="min-h-12 w-full rounded-xl bg-teal px-4 text-base font-medium text-white transition-opacity hover:opacity-90 active:opacity-90 disabled:opacity-50"
           >
             {pending ? "Resetting..." : "Reset demo"}
           </button>
@@ -48,7 +48,7 @@ export function ResetDemo() {
             type="button"
             onClick={() => setConfirming(false)}
             disabled={pending}
-            className="flex min-h-11 items-center justify-center text-sm text-muted transition-colors active:text-navy disabled:opacity-50"
+            className="flex min-h-11 items-center justify-center text-sm text-muted transition-colors hover:text-navy active:text-navy disabled:opacity-50"
           >
             Keep current data
           </button>
@@ -73,7 +73,7 @@ export function ResetDemo() {
           setMessage(null);
           setConfirming(true);
         }}
-        className="flex min-h-11 items-center px-3 text-sm text-muted underline underline-offset-4 transition-colors active:text-navy"
+        className="flex min-h-11 items-center px-3 text-sm text-muted underline underline-offset-4 transition-colors hover:text-navy active:text-navy"
       >
         Reset demo data
       </button>
