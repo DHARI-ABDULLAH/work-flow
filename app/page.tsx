@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { AppHeader } from "@/components/AppHeader";
+import { BrandHeader } from "@/components/BrandHeader";
 import { Chevron } from "@/components/Chevron";
 import { ResetDemo } from "@/components/ResetDemo";
 import { RoleIcon } from "@/components/RoleIcon";
@@ -9,7 +9,7 @@ import { signIn } from "./actions";
 export default function SignInPage() {
   return (
     <>
-      <AppHeader />
+      <BrandHeader />
       <main className="flex flex-1 flex-col px-4 pt-10 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <Image
           src="/kgoc-logo.png"

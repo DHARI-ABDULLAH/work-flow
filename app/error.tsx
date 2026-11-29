@@ -1,7 +1,8 @@
 "use client"; // Error boundaries must be Client Components
 
 import { useEffect } from "react";
-import { AppHeader } from "@/components/AppHeader";
+import { BrandHeader } from "@/components/BrandHeader";
+import { CONTAINER } from "@/components/layout";
 
 /** Shown instead of a blank "server error" page when something unexpected fails. */
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
@@ -16,8 +17,8 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
 
   return (
     <>
-      <AppHeader />
-      <main className="flex flex-1 flex-col gap-4 px-4 pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <BrandHeader />
+      <main className={`${CONTAINER} flex flex-1 flex-col items-start gap-4 py-10 md:py-14`}>
         <h1 className="text-2xl font-medium text-navy">This page could not be loaded</h1>
         <p role="alert" className="text-base text-ink">
           Something went wrong while loading this page. Your data has not been changed.

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Footer } from "@/components/Footer";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,8 +26,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" dir="ltr" className="h-full antialiased">
       <body className="min-h-dvh">
-        <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
+        <div className="flex min-h-dvh w-full flex-col">
           {children}
+          <Footer />
         </div>
       </body>
     </html>

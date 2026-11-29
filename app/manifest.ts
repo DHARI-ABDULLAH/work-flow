@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
       "One maintenance request number that Operations, Maintenance and Store all follow.",
     start_url: "/",
     display: "standalone",
-    orientation: "portrait",
+    orientation: "any",
     lang: "en",
     dir: "ltr",
     background_color: "#F4F6F8",
