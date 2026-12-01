@@ -88,19 +88,27 @@ The colours are the `--color-role-*` tokens in `app/globals.css`.
 
 **My work** and **Stock** have an **Export to Excel** button (part of request tracking, not
 a separate feature). It exports exactly the list on screen: the selected tile, Status,
-Priority and search, in the order shown, and the button says how many rows it exported
-("Exported 50 requests").
+Priority and search, and the button says how many rows it exported ("Exported 50 requests").
+Each file has two sheets.
 
-- My work: `WorkFlow_Requests_YYYY-MM-DD.xlsx`, sheet `Requests` (Request No, Request Date,
-  Work Description, Equipment, Unit, Tag No, Work Type, Priority, Status, Next step,
-  Equipment Stopped, Spare Part, Part Status, Part Wait (Hours), Last Update, Done Date).
-- Stock: `WorkFlow_Spare_Parts_YYYY-MM-DD.xlsx`, sheet `Spare Parts` (Code, Part, In store,
-  Reserved, Available, On order, Minimum, Status).
-- Real `.xlsx`: bold white header on navy, frozen, filters on, widths set, dates as real
-  dates shown `dd-mmm-yyyy`, numbers as numbers.
-- It needs the sign-in. The page sends only the request numbers (or part codes) it shows to
-  `/api/export`, which reads the rows on the server under the signed-in session and builds
-  the file with `exceljs`. Nothing secret is in the browser, and without a session it answers 401.
+- My work: `WorkFlow_Requests_YYYY-MM-DD.xlsx`, sheets `Requests` and `Summary`.
+- Stock: `WorkFlow_Spare_Parts_YYYY-MM-DD.xlsx`, sheets `Spare Parts` and `Summary`.
+- Layout: title on row 1, "Exported 01-Dec-2026 12:56 · Engineer · filters: ..." on row 2,
+  the navy header on row 4 (frozen, filters on), data from row 5. Arial 10, light borders and
+  zebra rows, real dates `dd-mmm-yyyy` (Kuwait time) and real numbers. Landscape, one page
+  wide, the header repeats on every printed page, footer "Page X of Y".
+- Colour by service type: Crude, Gas, Water, Chemical, Utility and Well each have a colour on
+  the Equipment Type and Tag No cells. Status and Priority use the colours of the app, a
+  stopped equipment is bold red, and a part wait over 48 hours is bold. The requests are
+  sorted by Equipment Type, then Priority, then newest first.
+- Spare Parts adds **Used on** and **Equipment Type** (the type of the first equipment in
+  Used on). "Below minimum" is red, "OK" green, and Available 0 is bold red.
+- `Summary` is made of formulas on the data sheet (COUNTIFS and SUM), so it follows the
+  numbers if rows are edited, and it has a legend of the colours.
+- It needs the sign-in. The page sends only the request numbers (or part codes) it shows, and
+  a text of its filters, to `/api/export`, which reads the rows on the server under the
+  signed-in session and builds the file with `exceljs`. Nothing secret is in the browser, and
+  without a session it answers 401.
 
 ## Request numbers
 

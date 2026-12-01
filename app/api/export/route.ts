@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { partsWorkbook, requestsWorkbook } from "@/lib/export";
-import { todayInKuwait } from "@/lib/format";
-import { listParts, listRequestsForExport } from "@/lib/requests";
+import { formatDateTime, todayInKuwait } from "@/lib/format";
+import { listEquipmentTypes, listParts, listRequestsForExport } from "@/lib/requests";
 import { getRole } from "@/lib/session";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -17,8 +17,8 @@ function fail(status: number, message: string) {
 /**
  * Excel export of what a person sees on My work or on Stock.
  *
- *   POST { kind: "requests", ids: ["SR-0042", ...] }   sheet "Requests"
- *   POST { kind: "parts",    ids: ["S-17", ...] }      sheet "Spare Parts" (Engineer and Store Keeper)
+ *   POST { kind: "requests", ids: ["SR-0042", ...], filters: "..." }   sheet "Requests"
+ *   POST { kind: "parts",    ids: ["S-17", ...], filters: "..." }      sheet "Spare Parts" (Engineer and Store Keeper)
  *
  * The page sends only the numbers it shows, in the order it shows them. The rows
  * themselves are read here, under the signed-in session, so the file can never hold
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const role = await getRole();
   if (!role) return fail(401, "Choose your role again.");
 
-  let body: { kind?: unknown; ids?: unknown } = {};
+  let body: { kind?: unknown; ids?: unknown; filters?: unknown } = {};
   try {
     body = await request.json();
   } catch {
@@ -47,6 +47,15 @@ export async function POST(request: Request) {
   }
   const wanted = ids as string[];
 
+  // What the person had chosen on screen, written under the title. Plain text, cut to a sensible length.
+  const filters = (typeof body.filters === "string" ? body.filters : "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .trim()
+    .slice(0, 300);
+  const meta = {
+    details: `Exported ${formatDateTime(new Date().toISOString())} · ${role.name} · filters: ${filters || "none"}`,
+  };
+
   let file: Buffer;
   let rows: number;
   let name: string;
@@ -57,17 +66,18 @@ export async function POST(request: Request) {
     const byNumber = new Map(result.data.map((row) => [row.request_no, row]));
     const found = wanted.flatMap((id) => byNumber.get(id) ?? []);
     if (found.length === 0) return fail(400, "There is nothing to export.");
-    file = await requestsWorkbook(found);
+    file = await requestsWorkbook(found, meta);
     rows = found.length;
     name = `WorkFlow_Requests_${todayInKuwait()}.xlsx`;
   } else if (body.kind === "parts") {
     if (role.id === "operator") return fail(403, "The Stock page is for the Store Keeper and the Engineer.");
-    const result = await listParts();
+    const [result, types] = await Promise.all([listParts(), listEquipmentTypes()]);
     if (!result.ok) return fail(502, result.title);
+    if (!types.ok) return fail(502, types.title);
     const byCode = new Map(result.data.map((row) => [row.part_no, row]));
     const found = wanted.flatMap((id) => byCode.get(id) ?? []);
     if (found.length === 0) return fail(400, "There is nothing to export.");
-    file = await partsWorkbook(found);
+    file = await partsWorkbook(found, types.data, meta);
     rows = found.length;
     name = `WorkFlow_Spare_Parts_${todayInKuwait()}.xlsx`;
   } else {

@@ -186,6 +186,14 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
           <ExportButton
             kind="requests"
             ids={visible.map((request) => request.request_no)}
+            filters={[
+              activeTile?.label,
+              `Status ${status === "open" ? "Open" : status === "all" ? "All" : status}`,
+              `Priority ${priority === "all" ? "All" : PRIORITY_LABEL[priority]}`,
+              searching ? `search '${query.trim()}'` : null,
+            ]
+              .filter(Boolean)
+              .join(", ")}
             singular="request"
             plural="requests"
           />

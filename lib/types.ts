@@ -58,6 +58,7 @@ export type ExportRequest = Pick<
   | "request_no"
   | "request_date"
   | "work_description"
+  | "equipment_type"
   | "equipment"
   | "unit"
   | "tag_no"

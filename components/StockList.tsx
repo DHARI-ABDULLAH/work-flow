@@ -101,6 +101,12 @@ export function StockList({
           <ExportButton
             kind="parts"
             ids={visible.map((entry) => entry.item.part_no)}
+            filters={[
+              `Show ${{ all: "All", below: "Below minimum", reserved: "Reserved", order: "On order" }[filter]}`,
+              searching ? `search '${query.trim()}'` : null,
+            ]
+              .filter(Boolean)
+              .join(", ")}
             singular="part"
             plural="parts"
           />

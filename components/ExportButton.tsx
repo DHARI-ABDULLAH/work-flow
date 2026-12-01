@@ -25,12 +25,15 @@ function fileName(response: Response, fallback: string): string {
 export function ExportButton({
   kind,
   ids,
+  filters,
   singular,
   plural,
 }: {
   kind: "requests" | "parts";
   /** What is on screen now: request numbers or part codes. */
   ids: string[];
+  /** The filters the person chose, in words: written under the title of the file. */
+  filters: string;
   singular: string;
   plural: string;
 }) {
@@ -45,7 +48,7 @@ export function ExportButton({
       const response = await fetch("/api/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, ids }),
+        body: JSON.stringify({ kind, ids, filters }),
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { message?: string } | null;

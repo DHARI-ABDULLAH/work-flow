@@ -188,12 +188,30 @@ opens the links, then Switch role and Sign out.
 
 Export to Excel (My work and Stock, all roles that can open the page): a secondary
 (outlined) button in the toolbar. It exports exactly what is on screen: the selected tile,
-Status, Priority and search, in the order shown, and says "Exported 50 requests". It is a
-real `.xlsx` (header row bold on navy, frozen, filters on, real dates `dd-mmm-yyyy`, numbers
-as numbers). My work: sheet `Requests`, file `WorkFlow_Requests_YYYY-MM-DD.xlsx`. Stock:
-sheet `Spare Parts`, file `WorkFlow_Spare_Parts_YYYY-MM-DD.xlsx`. The page sends only the
-numbers it shows; `/api/export` reads the rows on the server under the signed-in session
-(the Store Keeper's list still holds only requests with a spare part) and builds the file.
+Status, Priority and search, and says "Exported 50 requests". It is a real `.xlsx` of two
+sheets. My work: sheet `Requests`, file `WorkFlow_Requests_YYYY-MM-DD.xlsx`. Stock: sheet
+`Spare Parts`, file `WorkFlow_Spare_Parts_YYYY-MM-DD.xlsx`. Both have a second sheet `Summary`.
+- Layout: row 1 the title ("Work Flow - Requests"), row 2 what was exported ("Exported
+  01-Dec-2026 12:56 · Engineer · filters: ..."), row 3 empty, header on row 4 (navy, white
+  bold, centred, frozen with the titles, filters on), data from row 5. Arial 10, thin light
+  borders, light zebra rows, text left, numbers and dates centred, only Work Description wraps.
+  Dates are real dates (`dd-mmm-yyyy`, Kuwait). Landscape, one page wide, header row repeats,
+  footer "Page X of Y".
+- Colour by service type (Equipment Type and Tag No cells): Crude #F3E2CC / #6B4318, Gas
+  #FFF3BF / #6B5600, Water #D9EAF9 / #1F4E79, Chemical #E8DDF5 / #4B2E83, Utility #E6E9ED /
+  #3D4852, Well #DCEEDD / #2F5D34 (fill / text). Requests: Status and Priority use the chip
+  colours of the app (bold), Equipment Stopped "Yes" is bold red, Part Wait over 48 hours is
+  bold; sorted by Equipment Type, then Priority (Critical first), then Request Date newest
+  first (the screen has no sort of its own). Spare Parts: "Used on" and Equipment Type
+  columns (the type of the first equipment in Used on), "Below minimum" light red with bold
+  dark red text, "OK" light green, Available 0 in bold red.
+- `Summary` sheet: formulas (COUNTIFS, COUNTIF, SUM) on the data sheet, not typed numbers, and
+  a legend of the type and status colours. Requests: Equipment Type x Status and Priority,
+  with totals. Spare Parts: parts and parts below minimum per Equipment Type, and the totals
+  of In store, Reserved and Available.
+- The page sends only the numbers it shows and a text of its filters; `/api/export` reads the
+  rows on the server under the signed-in session (the Store Keeper's list still holds only
+  requests with a spare part) and builds the file.
 
 Count tiles on My work:
 - Operator: equipment out of service, waiting my confirmation, my open requests.

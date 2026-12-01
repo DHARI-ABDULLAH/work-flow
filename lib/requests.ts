@@ -45,7 +45,7 @@ export function listRequests(roleId: RoleId): Promise<Result<WorkItem[]>> {
 }
 
 const EXPORT_COLUMNS =
-  "request_no, request_date, work_description, equipment, unit, tag_no, work_type, priority, status, action_by, equipment_stopped, spare_part, part_status, part_wait_hours, last_update, done_date";
+  "request_no, request_date, work_description, equipment_type, equipment, unit, tag_no, work_type, priority, status, action_by, equipment_stopped, spare_part, part_status, part_wait_hours, last_update, done_date";
 
 /** Every request the role can see, with the columns of the Excel export. */
 export function listRequestsForExport(roleId: RoleId): Promise<Result<ExportRequest[]>> {
@@ -53,6 +53,15 @@ export function listRequestsForExport(roleId: RoleId): Promise<Result<ExportRequ
     const query = client.from("requests_with_priority").select(EXPORT_COLUMNS);
     return roleId === "store_keeper" ? query.not("spare_part", "is", null) : query;
   });
+}
+
+/** The type (Crude, Gas, ...) of every equipment name, for the Excel export of spare parts. */
+export async function listEquipmentTypes(): Promise<Result<Map<string, string>>> {
+  const result = await read<{ equipment: string; equipment_type: string }[]>("equipment types", (client) =>
+    client.from("equipment").select("equipment, equipment_type"),
+  );
+  if (!result.ok) return result;
+  return { ok: true, data: new Map(result.data.map((row) => [row.equipment.toUpperCase(), row.equipment_type])) };
 }
 
 /** One request, or null when the number does not exist. */
