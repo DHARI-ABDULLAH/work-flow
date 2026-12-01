@@ -23,7 +23,8 @@ Problems it solves:
 ## 2. Hard rules
 
 1. Exactly FOUR features (section 4). Never present a fifth. Filters, search, colours,
-   role pages, sign-in and the reset button are NOT features and are never called features.
+   role pages, sign-in, the Excel export and the reset button are NOT features and are
+   never called features.
 2. English only: every label, button, message and all AI output. Left-to-right.
    Use field terms: work order, standby, change over, spare part, tag number.
 3. Responsive: phone, tablet and desktop. One layout system, centred content up to about
@@ -53,6 +54,7 @@ Problems it solves:
   page and the AI route redirect or refuse, and the database answers only the
   `authenticated` role (the public anon key alone reads nothing).
 - Role sign-in: after the site sign-in, one screen with three role buttons. No passwords.
+  Each role has one quiet colour (section 10) and is always shown by name too.
 - Everyone can read every request. Each role only sees the action button for its own step.
 - A request with no spare part never appears in the Store Keeper's list.
 - Enforce permissions in the database/server as well as in the UI.
@@ -60,7 +62,9 @@ Problems it solves:
 ## 4. The four features
 
 1. **Request tracking** — a unique request number, moving between the three
-   departments, always showing status, priority and who has the next step.
+   departments, always showing status, priority and who has the next step. The list a
+   person is looking at can be exported to Excel (part of request tracking, see
+   section 8).
 2. **Spare part management** — a part can be reserved ONLY against a real request
    (this is the answer to hard reservations). Supplier order with expected date,
    visible to Engineer and Operator. Part tracked: store, on the way, at site.
@@ -168,12 +172,28 @@ Action By STORE, priority HIGH.
 |---------------|----------------------------------------------------------------------|----------|----------|---------|
 | Login         | `/login`: email and password (the shared account), first page    | yes      | yes      | yes     |
 | Role screen   | Three role buttons, after the login; "Reset demo data" under them     | yes      | yes      | yes     |
-| My work       | Count tiles (tap to filter), search box, request cards, filter by status and priority | yes | yes | yes |
+| My work       | Count tiles (tap to filter), search box, request cards, filter by status and priority, **Export to Excel** | yes | yes | yes |
 | New request   | Tag, what was seen, work type, equipment stopped                     | yes      | no       | no      |
 | Request page  | Status, priority, next step, part status, the request route (a roadmap built from the events: Raised, Accepted, Inspected, Spare part, Repair, Done), history, one action button | yes      | yes      | with part only |
 | Equipment     | Units with running status, standby cover, priority, search and filter; open a unit for its timeline (a 12-month strip and every request by month), repeat faults and service dates | yes | yes | no |
-| Stock         | In store, reserved, available, on order, minimum; open a part to see the requests holding it and waiting for it | no | view only | yes |
+| Stock         | In store, reserved, available, on order, minimum; open a part to see the requests holding it and waiting for it; **Export to Excel** | no | view only | yes |
 | AI advisor    | Recommendations for this role                                        | yes      | yes      | yes     |
+
+Header on every signed-in page: white, full width, sticky, a thin bottom border and, under
+it, a 3px line in the role colour. Left: a small mark and "Work Flow" in navy, then the
+menu (muted text, navy on hover; the active item is navy, semibold, with a 2px navy
+underline and no filled box). Right: one role button (the role colour dot, the role name
+and a small chevron) that opens "Switch role" and "Sign out". Below 768px a menu button
+opens the links, then Switch role and Sign out.
+
+Export to Excel (My work and Stock, all roles that can open the page): a secondary
+(outlined) button in the toolbar. It exports exactly what is on screen: the selected tile,
+Status, Priority and search, in the order shown, and says "Exported 50 requests". It is a
+real `.xlsx` (header row bold on navy, frozen, filters on, real dates `dd-mmm-yyyy`, numbers
+as numbers). My work: sheet `Requests`, file `WorkFlow_Requests_YYYY-MM-DD.xlsx`. Stock:
+sheet `Spare Parts`, file `WorkFlow_Spare_Parts_YYYY-MM-DD.xlsx`. The page sends only the
+numbers it shows; `/api/export` reads the rows on the server under the signed-in session
+(the Store Keeper's list still holds only requests with a spare part) and builds the file.
 
 Count tiles on My work:
 - Operator: equipment out of service, waiting my confirmation, my open requests.
@@ -216,13 +236,16 @@ JSON shape:
 
 | Token   | Hex     | Use                                    |
 |---------|---------|----------------------------------------|
-| Navy    | #1F3864 | Header, titles                         |
+| Navy    | #1F3864 | Titles, the app name and mark, the active menu item, selected tiles |
 | Teal    | #0E7C86 | The one action button per screen       |
 | Page    | #F4F6F8 | Background                             |
 | Card    | #FFFFFF | Cards                                  |
 | Text    | #1B2430 | Main text                              |
 | Muted   | #5B6875 | Secondary text                         |
 | Border  | #DDE3EA | Lines                                  |
+| Operator colour     | #3B5B7A | Role dot, 3px header line, role-screen icon |
+| Engineer colour     | #8A6A1F | Role dot, 3px header line, role-screen icon |
+| Store Keeper colour | #7A3E5C | Role dot, 3px header line, role-screen icon |
 
 Status chips (background / text): Done #D5E8D4 / #2E7D32, Pending #BDD7EE / #1F4E9A,
 In Progress #FCE4B6 / #9A4A0E, Waiting Spare Part #E4D7F5 / #6A3FA0,
@@ -231,8 +254,10 @@ Cancelled #F8CBD0 / #A00000.
 Priority chips: CRITICAL #C00000 / #FFFFFF, HIGH #F8CBAD / #9C2B00,
 MEDIUM #FFF2CC / #5C4400, LOW #E2EFDA / #254016.
 
-Rules: teal only for the action button; red only for alerts; roles are shown by name,
-not by colour. App name in the header: "Work Flow".
+Rules: teal only for the action button; red only for alerts. Each role has its quiet
+colour above, used only as a small dot, the 3px line under the header and the icon on the
+role screen: never on buttons, chips or page backgrounds, and the role is always shown by
+name as well. App name in the header: "Work Flow".
 
 ## 11. Tech
 

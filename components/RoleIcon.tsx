@@ -1,4 +1,4 @@
-import type { RoleId } from "@/lib/roles";
+import { findRole, type RoleId } from "@/lib/roles";
 
 const PATHS: Record<RoleId, React.ReactNode> = {
   // Operator: a gauge on a control panel.
@@ -22,10 +22,14 @@ const PATHS: Record<RoleId, React.ReactNode> = {
   ),
 };
 
-/** The icon of a role, in a soft square. Colour comes from the text colour of the parent. */
+/** The icon of a role, white in a circle of the role's own colour. */
 export function RoleIcon({ role }: { role: RoleId }) {
   return (
-    <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-page text-navy">
+    <span
+      aria-hidden="true"
+      style={{ backgroundColor: findRole(role)?.colour }}
+      className="flex size-12 shrink-0 items-center justify-center rounded-full text-white"
+    >
       <svg
         viewBox="0 0 24 24"
         className="size-7"

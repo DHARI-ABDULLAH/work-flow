@@ -21,5 +21,5 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 async function RoleHeader() {
   const role = await getRole();
   if (!role) return <BrandHeader />;
-  return <SiteHeader roleName={role.name} items={NAV[role.id]} />;
+  return <SiteHeader roleName={role.name} roleColour={role.colour} items={NAV[role.id]} />;
 }

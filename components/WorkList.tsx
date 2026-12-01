@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Chevron } from "@/components/Chevron";
 import { PriorityChip, StatusChip } from "@/components/Chips";
+import { ExportButton } from "@/components/ExportButton";
 import { SearchBox } from "@/components/SearchBox";
 import { formatDate, sentenceCase } from "@/lib/format";
 import { useLive } from "@/lib/live";
@@ -156,8 +157,8 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
         })}
       </div>
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:gap-4">
-        <div className="md:flex-1">
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:gap-4 lg:flex-nowrap">
+        <div className="md:w-full lg:w-auto lg:flex-1">
           <SearchBox value={query} onChange={changeQuery} placeholder="Search request, tag or description" />
         </div>
         <div className="grid grid-cols-2 gap-3 md:flex md:gap-4">
@@ -179,6 +180,14 @@ export function WorkList({ roleId, requests: initial }: { roleId: RoleId; reques
               { value: "all", label: "All" },
               ...PRIORITIES.map((value) => ({ value, label: PRIORITY_LABEL[value] })),
             ]}
+          />
+        </div>
+        <div className="md:ml-auto lg:ml-0">
+          <ExportButton
+            kind="requests"
+            ids={visible.map((request) => request.request_no)}
+            singular="request"
+            plural="requests"
           />
         </div>
       </div>

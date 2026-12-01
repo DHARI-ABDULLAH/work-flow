@@ -10,6 +10,12 @@
   --color-muted: #5b6875; /* secondary text */
   --color-line: #dde3ea; /* lines */
 
+  /* One quiet colour per role: the dot and the line under the header, and the icon on the role
+     screen. Never on buttons, chips or backgrounds. */
+  --color-role-operator: #3b5b7a;
+  --color-role-engineer: #8a6a1f;
+  --color-role-store-keeper: #7a3e5c;
+
   /* Status chips (background / text) */
   --color-done-bg: #d5e8d4;
   --color-done-fg: #2e7d32;
@@ -52,8 +58,5 @@ body {
   :where(a, button, select, summary, [role="radio"], input, textarea):focus-visible {
     outline: 2px solid var(--color-navy);
     outline-offset: 2px;
-  }
-  header :focus-visible {
-    outline-color: #fff;
   }
 }

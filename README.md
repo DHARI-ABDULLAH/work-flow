@@ -51,7 +51,9 @@ The site is private: only people who are given the password can use it.
   There is **one shared account**, made by the owner in the Supabase dashboard. There is
   no sign-up page and no password reset link.
 - After the login the person chooses a role (Operator, Engineer, Store Keeper) and uses the
-  site as before. **Switch role** goes back to the role screen; **Sign out** ends the login.
+  site as before. The role button on the right of the header (the role's colour dot, its
+  name and a chevron) opens a menu: **Switch role** goes back to the role screen; **Sign
+  out** ends the login. On a phone both are in the menu button.
 - Every page and the AI route need a session (`proxy.ts` and a check on the server). The AI
   route refuses a request without one, so nobody can spend the API key without signing in.
 - The data is protected too, not only the pages: row level security lets only the
@@ -74,6 +76,32 @@ The site is private: only people who are given the password can use it.
 
 To change the password, open the user in the dashboard and set a new one.
 
+## Header and role colours
+
+The header is white and sticky, with a thin border and, under it, a 3px line in the colour
+of the signed-in role: Operator `#3B5B7A`, Engineer `#8A6A1F`, Store Keeper `#7A3E5C`. The
+same colour is the dot on the role button and the icon of the role on the role screen. It
+is never used on buttons, chips or backgrounds, and the role is always written by name too.
+The colours are the `--color-role-*` tokens in `app/globals.css`.
+
+## Export to Excel
+
+**My work** and **Stock** have an **Export to Excel** button (part of request tracking, not
+a separate feature). It exports exactly the list on screen: the selected tile, Status,
+Priority and search, in the order shown, and the button says how many rows it exported
+("Exported 50 requests").
+
+- My work: `WorkFlow_Requests_YYYY-MM-DD.xlsx`, sheet `Requests` (Request No, Request Date,
+  Work Description, Equipment, Unit, Tag No, Work Type, Priority, Status, Next step,
+  Equipment Stopped, Spare Part, Part Status, Part Wait (Hours), Last Update, Done Date).
+- Stock: `WorkFlow_Spare_Parts_YYYY-MM-DD.xlsx`, sheet `Spare Parts` (Code, Part, In store,
+  Reserved, Available, On order, Minimum, Status).
+- Real `.xlsx`: bold white header on navy, frozen, filters on, widths set, dates as real
+  dates shown `dd-mmm-yyyy`, numbers as numbers.
+- It needs the sign-in. The page sends only the request numbers (or part codes) it shows to
+  `/api/export`, which reads the rows on the server under the signed-in session and builds
+  the file with `exceljs`. Nothing secret is in the browser, and without a session it answers 401.
+
 ## Request numbers
 
 Request numbers are `SR-` and four digits: `SR-0042`, `SR-0101`, the next new one
@@ -88,12 +116,12 @@ centred up to about 1200px, cards on a phone and tables from 1024px.
 |---------------|----------------------------------------------------------------------------------------|
 | Login         | `/login`, the first page: email and password. Nothing else opens without it.            |
 | Role screen   | After the login: the app name and three role cards. **Reset demo data** sits under them. |
-| My work       | Count tiles, search, Status and Priority filters; requests as cards, or a table from 1024px. |
+| My work       | Count tiles, search, Status and Priority filters, **Export to Excel**; requests as cards, or a table from 1024px. |
 | New request   | Operator only: tag, what was seen, work type, equipment stopped.                       |
 | Request page  | Status, priority, next step and the one action button; the **request route** (a roadmap of the request built from its events); history; spare part and details. |
 | Equipment     | Equipment cards with units, running status and standby cover; each shows its latest requests. |
 | Unit page     | Status and service, repeat faults, AI advice, and the **timeline**: a 12-month strip and every request on the unit by month. |
-| Stock         | Spare parts as cards, or a table from 1024px; a part page lists the requests that hold or wait for it. |
+| Stock         | Spare parts as cards, or a table from 1024px, with **Export to Excel**; a part page lists the requests that hold or wait for it. |
 | AI advisor    | Recommendations for the signed-in role, with the request numbers they are based on.    |
 
 ## Demo data

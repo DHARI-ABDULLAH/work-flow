@@ -52,6 +52,27 @@ export type RequestRow = {
   step: Step;
 };
 
+/** The columns the Excel export of requests reads. */
+export type ExportRequest = Pick<
+  RequestRow,
+  | "request_no"
+  | "request_date"
+  | "work_description"
+  | "equipment"
+  | "unit"
+  | "tag_no"
+  | "work_type"
+  | "priority"
+  | "status"
+  | "action_by"
+  | "equipment_stopped"
+  | "spare_part"
+  | "part_status"
+  | "part_wait_hours"
+  | "last_update"
+  | "done_date"
+>;
+
 export type PartRow = {
   part_no: string;
   part_name: string;

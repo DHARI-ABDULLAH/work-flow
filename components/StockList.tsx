@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Chevron } from "@/components/Chevron";
 import { Skeleton } from "@/components/Card";
 import { BelowMinimumChip } from "@/components/Chips";
+import { ExportButton } from "@/components/ExportButton";
 import { SearchBox } from "@/components/SearchBox";
 import { Segments } from "@/components/Segments";
 import { sentenceCase } from "@/lib/format";
@@ -79,8 +80,8 @@ export function StockList({
 
   return (
     <>
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
-        <div className="md:flex-1">
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-4 lg:flex-nowrap">
+        <div className="md:w-full lg:w-auto lg:flex-1">
           <SearchBox value={query} onChange={setQuery} placeholder="Search part, request or equipment" />
         </div>
         <div className="md:w-[30rem]">
@@ -94,6 +95,14 @@ export function StockList({
               { value: "reserved", label: "Reserved", count: counts.reserved },
               { value: "order", label: "On order", count: counts.order },
             ]}
+          />
+        </div>
+        <div className="md:ml-auto lg:ml-0">
+          <ExportButton
+            kind="parts"
+            ids={visible.map((entry) => entry.item.part_no)}
+            singular="part"
+            plural="parts"
           />
         </div>
       </div>

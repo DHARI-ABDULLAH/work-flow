@@ -6,7 +6,7 @@ import type { Advice, SavedAdvice } from "./advisor/types";
 import { readSavedAdvice } from "./advisor/validate";
 import type { HistoryItem } from "./equipment";
 import type { PartRequest } from "./stock";
-import type { EquipmentRow, EventRow, PartRow, RequestRow, Result } from "./types";
+import type { EquipmentRow, EventRow, ExportRequest, PartRow, RequestRow, Result } from "./types";
 import type { WorkItem } from "./work";
 
 const WORK_COLUMNS =
@@ -40,6 +40,17 @@ async function read<T>(
 export function listRequests(roleId: RoleId): Promise<Result<WorkItem[]>> {
   return read<WorkItem[]>("requests", (client) => {
     const query = client.from("requests_with_priority").select(WORK_COLUMNS);
+    return roleId === "store_keeper" ? query.not("spare_part", "is", null) : query;
+  });
+}
+
+const EXPORT_COLUMNS =
+  "request_no, request_date, work_description, equipment, unit, tag_no, work_type, priority, status, action_by, equipment_stopped, spare_part, part_status, part_wait_hours, last_update, done_date";
+
+/** Every request the role can see, with the columns of the Excel export. */
+export function listRequestsForExport(roleId: RoleId): Promise<Result<ExportRequest[]>> {
+  return read<ExportRequest[]>("requests for export", (client) => {
+    const query = client.from("requests_with_priority").select(EXPORT_COLUMNS);
     return roleId === "store_keeper" ? query.not("spare_part", "is", null) : query;
   });
 }
